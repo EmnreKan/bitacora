@@ -6,7 +6,7 @@ Este documento es para el próximo agente o desarrollador. Léelo completo antes
 
 Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada para usarse en México siguiendo el plan de un nutriólogo (objetivos que captura el usuario, nunca calculados por la app). Todo el texto de la interfaz va en español de México, con unidades métricas y montos en MXN.
 
-**Rama con la versión más reciente:** `phase-1-stability` (Fase 1: estabilidad y confiabilidad), pendiente de aprobación para fusionarse con `main`. `main` es lo publicado.
+**Rama con la versión más reciente:** `main` (incluye la Fase 1: estabilidad y confiabilidad).
 
 ## 2. Comandos
 
@@ -235,6 +235,6 @@ En orden sugerido:
 
 ### Estado del repositorio
 
-- Ramas: **`main`** (publicada) y **`phase-1-stability`** (Fase 1, sin fusionar ni subir; espera aprobación).
+- Ramas: **`main`** (incluye la Fase 1, fusionada el 10 de diciembre de 2026) y `phase-1-stability` (ya fusionada).
 - Remoto: `origin` → **https://github.com/EmnreKan/bitacora** (público).
 - Despliegue: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (requiere **Settings → Pages → Source: GitHub Actions**). URL esperada: `https://emnrekan.github.io/bitacora/`.

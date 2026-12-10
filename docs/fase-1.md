@@ -1,6 +1,6 @@
 # Fase 1: estabilización y confiabilidad
 
-Rama: `phase-1-stability` (sin fusionar con `main`). Fecha: 10 de diciembre de 2026.
+Rama: `phase-1-stability`, fusionada con `main` el 10 de diciembre de 2026. Fecha: 10 de diciembre de 2026.
 
 ## Qué cambió, punto por punto
 
