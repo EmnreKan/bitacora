@@ -1,0 +1,174 @@
+import * as React from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import * as SwitchPrimitive from "@radix-ui/react-switch";
+import { motion } from "framer-motion";
+import { create } from "zustand";
+import { X, Check, AlertTriangle, Info } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+// ---------- Botones ----------
+type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
+const BTN: Record<BtnVariant, string> = {
+  primary: "bg-brand text-brand-ink hover:brightness-110 active:brightness-95",
+  secondary: "bg-raised text-ink border border-line hover:bg-line/60",
+  outline: "border border-line text-ink hover:bg-raised",
+  ghost: "text-muted hover:text-ink hover:bg-raised",
+  danger: "bg-danger/15 text-danger hover:bg-danger/25",
+};
+export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: "sm" | "md" | "lg" | "icon" }>(
+  ({ className, variant = "secondary", size = "md", ...p }, ref) => (
+    <button ref={ref} className={cn("inline-flex select-none items-center justify-center gap-2 rounded-xl font-medium transition disabled:pointer-events-none disabled:opacity-40",
+      size === "sm" && "h-9 px-3 text-[13px]", size === "md" && "h-11 px-4 text-[14px]", size === "lg" && "h-12 px-5 text-[15px]", size === "icon" && "h-10 w-10",
+      BTN[variant], className)} {...p} />
+  ));
+Button.displayName = "Button";
+
+export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("card shadow-card", className)} {...p}>{children}</div>;
+}
+export function CardHeader({ title, subtitle, action, className }: { title: React.ReactNode; subtitle?: React.ReactNode; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pt-4 md:px-5 md:pt-5", className)}>
+      <div className="min-w-0"><h3 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h3>{subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}</div>
+      {action}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "brand" | "warn" | "danger" | "info"; className?: string }) {
+  const t = { neutral: "bg-raised text-muted border-line", brand: "bg-brand/15 text-brand border-brand/25", warn: "bg-warn/15 text-warn border-warn/30", danger: "bg-danger/15 text-danger border-danger/30", info: "bg-water/15 text-water border-water/30" }[tone];
+  return <span className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[11.5px] font-medium", t, className)}>{children}</span>;
+}
+
+// ---------- Hoja inferior / panel ----------
+export function Sheet({ open, onOpenChange, title, description, children, footer, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
+        <Dialog.Content aria-describedby={description ? undefined : undefined}
+          className={cn("sheet-content fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl border border-line bg-surface shadow-2xl outline-none",
+            "md:inset-auto md:left-1/2 md:top-1/2 md:max-h-[86dvh] md:w-[560px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl", wide && "md:w-[760px]")}>
+          <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line md:hidden" />
+          <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-3 md:pt-5">
+            <div><Dialog.Title className="text-[17px] font-semibold tracking-tight">{title}</Dialog.Title>
+              {description ? <Dialog.Description className="mt-0.5 text-[13px] text-muted">{description}</Dialog.Description> : <Dialog.Description className="sr-only">{title}</Dialog.Description>}</div>
+            <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Cerrar"><X size={18} /></Button></Dialog.Close>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+          {footer && <div className="border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">{footer}</div>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+// ---------- Controles ----------
+export function Segmented<T extends string>({ value, onChange, options, className, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode }[]; className?: string; size?: "sm" | "md" }) {
+  return (
+    <div role="radiogroup" className={cn("inline-flex rounded-xl border border-line bg-raised p-0.5", className)}>
+      {options.map((o) => (
+        <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
+          className={cn("relative rounded-[10px] px-3 font-medium transition", size === "sm" ? "h-8 text-[12.5px]" : "h-9 text-[13px]", o.value === value ? "text-ink" : "text-muted hover:text-ink")}>
+          {o.value === value && <motion.span layoutId={"seg-" + options.map((x) => x.value).join("")} className="absolute inset-0 rounded-[10px] bg-surface shadow-sm ring-1 ring-line" transition={{ type: "spring", bounce: 0.15, duration: 0.35 }} />}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Switch({ checked, onCheckedChange, label, id }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; id?: string }) {
+  return (
+    <SwitchPrimitive.Root id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange}
+      className="relative h-6 w-10 shrink-0 rounded-full bg-line transition data-[state=checked]:bg-brand">
+      <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition data-[state=checked]:translate-x-[18px]" />
+    </SwitchPrimitive.Root>
+  );
+}
+
+export function Field({ label, hint, error, children, className }: { label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <label className={cn("block", className)}>
+      <span className="label mb-1.5 block">{label}</span>
+      {children}
+      {error ? <span className="mt-1 block text-[12px] text-danger">{error}</span> : hint ? <span className="mt-1 block text-[12px] text-faint">{hint}</span> : null}
+    </label>
+  );
+}
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => <input ref={ref} className={cn("field", className)} {...p} />);
+Input.displayName = "Input";
+export function Select({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={cn("field appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...p}>{children}</select>;
+}
+
+export function EmptyState({ icon, title, text, action }: { icon: React.ReactNode; title: string; text?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-10 text-center">
+      <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-line bg-raised text-muted">{icon}</div>
+      <p className="font-medium text-ink">{title}</p>
+      {text && <p className="mt-1 max-w-sm text-[13px] text-muted">{text}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+// ---------- Indicadores ----------
+export function Ring({ value, max, size = 120, stroke = 10, color = "rgb(var(--brand))", children, track = "rgb(var(--line))" }: { value: number; max: number | null | undefined; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) {
+  const r = (size - stroke) / 2; const c = 2 * Math.PI * r;
+  const pct = max ? Math.max(0, Math.min(1, value / max)) : 0; const done = !!max && value >= max;
+  return (
+    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} opacity={0.7} />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c}
+          initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - pct) }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }} />
+        {done && <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke + 6} opacity={0} initial={{ opacity: 0.45 }} animate={{ opacity: 0 }} transition={{ duration: 1.2 }} />}
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
+    </div>
+  );
+}
+export function Bar({ value, max, color, className, height = 6 }: { value: number; max: number | null | undefined; color: string; className?: string; height?: number }) {
+  const pct = max ? Math.max(0, Math.min(1, value / max)) : 0;
+  return (
+    <div className={cn("w-full overflow-hidden rounded-full bg-line/80", className)} style={{ height }}>
+      <motion.div className="h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }} />
+    </div>
+  );
+}
+export function Dot({ color, className }: { color: string; className?: string }) { return <span className={cn("inline-block h-2 w-2 shrink-0 rounded-full", className)} style={{ background: color }} />; }
+
+// ---------- Avisos (toasts) ----------
+interface Toast { id: number; text: string; tone: "ok" | "warn" | "info"; action?: { label: string; run: () => void } }
+const useToasts = create<{ list: Toast[]; push: (t: Omit<Toast, "id">) => void; drop: (id: number) => void }>((set) => ({
+  list: [], push: (t) => { const id = Date.now() + Math.random(); set((s) => ({ list: [...s.list.slice(-2), { ...t, id }] })); setTimeout(() => set((s) => ({ list: s.list.filter((x) => x.id !== id) })), 4200); },
+  drop: (id) => set((s) => ({ list: s.list.filter((x) => x.id !== id) })),
+}));
+export const toast = (text: string, tone: Toast["tone"] = "ok", action?: Toast["action"]) => useToasts.getState().push({ text, tone, action });
+export function Toaster() {
+  const { list, drop } = useToasts();
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6 md:items-end md:pr-6">
+      {list.map((t) => (
+        <motion.div key={t.id} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-line bg-raised px-4 py-3 text-[14px] shadow-2xl">
+          <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full", t.tone === "ok" ? "bg-brand/15 text-brand" : t.tone === "warn" ? "bg-warn/15 text-warn" : "bg-water/15 text-water")}>
+            {t.tone === "ok" ? <Check size={14} /> : t.tone === "warn" ? <AlertTriangle size={14} /> : <Info size={14} />}
+          </span>
+          <span className="text-ink">{t.text}</span>
+          {t.action && <button className="ml-1 font-semibold text-brand" onClick={() => { t.action!.run(); drop(t.id); }}>{t.action.label}</button>}
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+export function Stat({ label, value, unit, sub, className }: { label: string; value: React.ReactNode; unit?: string; sub?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <p className="label">{label}</p>
+      <p className="mt-1 text-[22px] font-semibold leading-none tracking-tight num">{value}{unit && <span className="ml-1 text-[13px] font-medium text-muted">{unit}</span>}</p>
+      {sub && <div className="mt-1.5 text-[12.5px] text-muted">{sub}</div>}
+    </div>
+  );
+}
