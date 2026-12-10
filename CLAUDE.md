@@ -6,7 +6,7 @@ Este documento es para el próximo agente o desarrollador. Léelo completo antes
 
 Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada para usarse en México siguiendo el plan de un nutriólogo (objetivos que captura el usuario, nunca calculados por la app). Todo el texto de la interfaz va en español de México, con unidades métricas y montos en MXN.
 
-**Rama con la versión más reciente:** `main`.
+**Rama con la versión más reciente:** `phase-1-stability` (Fase 1: estabilidad y confiabilidad), pendiente de aprobación para fusionarse con `main`. `main` es lo publicado.
 
 ## 2. Comandos
 
@@ -17,10 +17,11 @@ Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada p
 | `npm run build` | `tsc -b` (tipos estrictos) y luego `vite build` hacia `dist/` |
 | `npm run preview` | Sirve `dist/` |
 | `npx tsc --noEmit` | Solo revisa tipos |
-| `python scripts/e2e/flow.py` | Prueba de flujo en Chromium headless (requiere `npm run build` antes) |
+| `npm test` | Pruebas unitarias con Vitest (`tests/`) |
+| `python scripts/e2e/flow.py` | Prueba de flujo en Chromium headless con verificaciones; sale con código 1 si algo falla (requiere `npm run build` antes) |
 | `python scripts/e2e/screens.py` | Capturas en móvil (390×844) y escritorio (1440×900) |
 
-No hay ESLint ni pruebas unitarias configuradas todavía (ver pendientes).
+No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cada compilación y está en `.gitignore`.
 
 ## 3. Arquitectura y tecnologías
 
@@ -31,7 +32,10 @@ No hay ESLint ni pruebas unitarias configuradas todavía (ver pendientes).
 - **Gráficas:** Recharts 2.13. Está deprecado en favor de v3; ver pendientes.
 - **Animación:** Framer Motion, con `MotionConfig reducedMotion="user"` en `App.tsx`. Las hojas usan keyframes CSS de `index.css`.
 - **Estado:** Zustand.
-  - `src/store/store.ts` guarda los datos persistentes y sus acciones. Usa `persist` sobre IndexedDB (`idb-keyval`) con la clave `bitacora-v1`, versión 1. `partialize` descarta funciones y `hydrated`; `merge` rellena los `settings` con valores por defecto.
+  - `src/store/store.ts` guarda los datos persistentes y sus acciones. Usa `persist` sobre IndexedDB con la clave `bitacora-v1` y **versión 2** (`DATA_VERSION`). `partialize` = `pickData`; `migrate` = `migrateData`; `merge` pasa todo por `repairData` y, si hubo daños, guarda una copia de rescate y deja un aviso.
+  - `src/store/schema.ts` es la fuente de verdad del formato: valores por defecto, validadores por colección (`validateData`), reparación sin inventar datos (`repairData`), migraciones (`migrations[n]` lleva de n a n+1), lectura estricta de respaldos (`parseBackup`, todo o nada) y combinación (`mergeBackup`).
+  - `src/lib/storage.ts` es el adaptador de almacenamiento: **no escribe nada hasta que la lectura inicial terminó bien** (si falla, `storageStatus()` queda en `failed` y la app muestra la pantalla de recuperación), guarda copias de rescate (`bitacora-rescate-<fecha>`) y la copia previa a importar (`bitacora-antes-de-importar`), y pide almacenamiento persistente.
+  - `src/features/shared/Recovery.tsx`: `RootBoundary` (protección global en `main.tsx`), `RecoveryScreen` (no depende del store), avisos de reparación y de respaldo semanal, estado del almacenamiento y copias de rescate en Perfil. `src/lib/backup.ts`: exportar respaldo y deshacer importación.
   - `src/lib/ui-store.ts` guarda el estado efímero: fecha seleccionada, qué hoja está abierta y el contexto de la hoja de alimentos.
 - **Cálculos derivados:** funciones puras en `src/store/calc.ts` (reciben `DataState`). Ahí están totales del día, objetivos, series diarias, promedios móviles, adherencia, gasto, rachas, peso y tendencia. No dupliques esta lógica en los componentes.
 - **Rutas:** hash simple sin router (`#resumen`, `#nutricion`, `#suplementos`, `#planificador`, `#analisis`, `#perfil`) en `useRoute()` de `src/components/AppShell.tsx`. No uses `#/ruta`: en la vista previa de claude.ai solo se sincroniza `#nombre`.
@@ -47,23 +51,26 @@ No hay ESLint ni pruebas unitarias configuradas todavía (ver pendientes).
 
 ```
 src/
-  App.tsx                 shell, tema, bienvenida, ErrorBoundary por ruta, hojas globales
-  main.tsx                arranque y registro del service worker
+  App.tsx                 shell, tema, bienvenida, ErrorBoundary por ruta, hojas globales, pide almacenamiento persistente
+  main.tsx                arranque, RootBoundary y registro del service worker
   index.css               tokens de diseño (claro/oscuro), animaciones
   components/
     AppShell.tsx          navegación (sidebar/bottom nav), useRoute, PageTitle, Logo
-    ui.tsx                Button, Card, Sheet, Segmented, Switch, Field/Input/Select, Ring, Bar, Badge, Toaster, EmptyState, Stat
+    ui.tsx                Button, Card, Sheet, Segmented, Switch, Field/Input/NumberInput/Select, Ring, Bar, Badge, Toaster, EmptyState, Stat
   data/
     nutrients.ts          catálogo de nutrientes, referencias por defecto, add/scale de nutrientes
     foods.ts              base de ~90 alimentos por 100 g (crudo/cocido por separado)
     recipes.ts            ~38 platillos mexicanos calculados por receta; exporta CATALOG = base + recetas
   store/
     types.ts              tipos persistentes (ver sección 6)
+    schema.ts             versión de datos, validación, reparación, migraciones, respaldos
     store.ts              Zustand + persistencia + acciones
     calc.ts               cálculos puros y selectores
     demo.ts               generador determinista de datos demo
   lib/
-    utils.ts              cn, uid, fechas (date-fns, es), fmt/fmtFixed/money (es-MX), CSV, descarga
+    utils.ts              cn, uid, fechas (date-fns, es), fmt/fmtFixed/money (es-MX), parseDecimal, CSV, descarga
+    storage.ts            adaptador IndexedDB seguro, copias de rescate, almacenamiento persistente
+    backup.ts             exportar respaldo, deshacer importación
     ui-store.ts           estado de interfaz
     search.ts, off.ts, ics.ts
   features/
@@ -73,14 +80,15 @@ src/
     planner/Planner.tsx
     analytics/Analytics.tsx
     profile/Profile.tsx
-    shared/QuickSheets.tsx (DateStrip, agua, peso, checklist de suplementos), charts.tsx (ChartCard, tooltip, ejes)
+    shared/QuickSheets.tsx (DateStrip, agua, peso, checklist de suplementos), charts.tsx (ChartCard, tooltip, ejes), Recovery.tsx
+tests/                    pruebas unitarias (Vitest 4, que usa su propio Vite 8 solo para pruebas, + fake-indexeddb)
 scripts/e2e/              pruebas Playwright en Python
 .github/workflows/        despliegue a GitHub Pages
 ```
 
 ## 4. Sistema de diseño e identidad visual
 
-- **Nombre:** Bitácora. **Logo:** anillo de progreso esmeralda con una hoja (`public/icon-*.png`, componente `Logo`).
+- **Nombre:** Bitácora. **Logo:** en la interfaz, el componente `Logo` es un cuadro esmeralda redondeado con una hoja de Lucide; los íconos de `public/icon-*.png` son un anillo esmeralda con una hoja. (La identidad visual se revisará en una fase dedicada.)
 - **Tema principal oscuro** (clase `dark` en `<html>`, que es el valor por defecto), con tema claro y modo sistema opcionales. El tema se guarda en `settings.theme` y en `localStorage["bitacora.theme"]`; un script en `index.html` lo aplica antes del primer pintado para evitar el parpadeo.
 - **Tokens** (`src/index.css`), como canales RGB:
 
@@ -90,20 +98,21 @@ scripts/e2e/              pruebas Playwright en Python
 | `surface` | #141518 | #FFFFFF | tarjetas |
 | `raised` | #1C1D21 | #F1F1EF | controles, chips |
 | `line` | #26272C | #E4E4E0 | bordes, pistas |
-| `ink` / `muted` / `faint` | #EDEDEF / #9A9BA3 / #68696F | #111214 / #5F6068 / #96979E | texto |
-| `brand` | #10B981 | #059669 | esmeralda: calorías, acciones primarias, cumplimiento |
+| `ink` / `muted` / `faint` | #EDEDEF / #A0A1A9 / #8A8B93 | #111214 / #595A62 / #62636B | texto (todos ≥4.5:1 sobre sus fondos) |
+| `brand` | #10B981 | #03694C | esmeralda: calorías, acciones primarias, cumplimiento |
 | `protein` | #EF5A6F | #E0294F | proteína |
 | `fat` | #9B7BF2 | #7C4DEB | grasa |
 | `carbs` | #CC8B12 | #B7791F | carbohidratos |
 | `fiber` | #1FA896 | #0E9384 | fibra |
-| `water` | #4C8DF6 | #2563EB | agua |
+| `water` | #4C8DF6 | #1D4ED8 | agua |
 | `micro` | #E879F9 | #C026D3 | vitaminas y minerales |
-| `warn` / `danger` | #F5A524 / #F2555A | #B45309 / #DC2626 | solo para estados: inventario bajo, caducidad, borrar |
+| `warn` / `danger` | #F5A524 / #F2555A | #92400E / #B91C1C | solo para estados: inventario bajo, caducidad, borrar |
 
+- **Contraste (Fase 1):** `faint`, `brand`, `water`, `warn` y `danger` del tema claro se oscurecieron para cumplir WCAG AA en texto. Las pastillas usan fondo `/10` (no `/15`) para no bajar el contraste. Los colores de macros **no** se usan como color de texto pequeño (no alcanzan 4.5:1 en claro): en texto, la etiqueta P/G/C lleva el significado y el color va en un punto o barra.
 - **Paleta de macros validada para daltonismo** en ambos temas (contraste ≥3:1 con la superficie y separación CVD ≥8 entre vecinos) **con el orden P, G, C, Fibra**. Ese orden sigue el de MacroFactor. Si lo cambias o agregas series, vuelve a validar: el orden proteína-carbohidratos queda por debajo del umbral.
 - `warn` y `danger` se reservan para estados y siempre van con icono y texto. No se usa rojo para "te pasaste de calorías": la app no castiga ni culpa al usuario.
 - **Tipografía:** Geist Variable (`@fontsource-variable/geist`, empaquetada para funcionar sin conexión) con números tabulares. Títulos de 26 a 30 px con `tracking-tight`, texto de 14 a 15 px, etiquetas de 12 a 13 px.
-- **Forma:** tarjetas `rounded-2xl` con borde de 1 px y sombra sutil (`shadow-card`). Controles de 44 px de alto como mínimo y chips de 32 px.
+- **Forma:** tarjetas `rounded-2xl` con borde de 1 px y sombra sutil (`shadow-card`). Todo lo tocable mide al menos 44 × 44 px (botones `sm` e `icon`, `Segmented`, área del `Switch`, chips con `button.chip`, tira de fechas, enlaces de avisos). Las tarjetas llevan `min-w-0` y las rejillas `grid-cols-1` para que las tablas se desplacen dentro de su tarjeta y nunca ensanchen la página.
 - **Gráficas:** rejilla horizontal tenue, ejes sin líneas, barras con extremos redondeados de 4 px, líneas de 2 px, tooltips propios (`ChartTooltip`), leyenda cuando hay dos series o más y botón «ver tabla» en cada `ChartCard`. Nunca dos ejes Y. Los días sin registro no se dibujan como cero.
 - **Microinteracciones:** anillos y barras animados, brillo al completar un anillo (`Ring`), `pop` al marcar una toma, `layoutId` en `Segmented` y toasts.
 - **Tono del texto:** español de México en segunda persona, directo y sin culpa. Nada de emojis como iconos.
@@ -117,11 +126,12 @@ scripts/e2e/              pruebas Playwright en Python
 - **Planificador:** semana con tarjetas por día (plan, real, tipo de día), detalle del día por comida (agregar planificado, marcar como consumido, quitar), aplicar plantilla, plan contra real, plantillas (usar, borrar) y lista de compras semanal con recetas desglosadas en ingredientes, casillas y botón de copiar.
 - **Análisis:** periodos de 7, 14, 30 y 90 días o personalizado; KPIs; calorías y proteína con promedio móvil de 7, 14, 30 o 90 días y objetivo escalonado; distribución de macros (semanal si el periodo pasa de 45 días); micronutrientes como % de la referencia; tabla de objetivos contra resultados; peso con tendencia y meta; adherencia por suplemento; gasto mensual de 6 meses; calendario de consistencia de 26 semanas; comparativas de semana y mes. Cada gráfica tiene vista de tabla.
 - **Perfil:** objetivos por tipo de día (con «copiar de entreno» y revisión de kcal contra macros), semana tipo, nombre, peso meta, tema, referencias de micronutrientes (restaurables), recordatorios `.ics`, CSV (diario, suplementos, peso, agua), respaldo e importación JSON, datos demo (cargar o eliminar), borrar todo (escribiendo «BORRAR») y textos de privacidad y fuentes.
+- **Datos seguros (Fase 1):** validación estricta e importación atómica con «Deshacer», reparación automática con copia de rescate, pantalla de recuperación global, aviso de respaldo semanal (más evento en el `.ics`), almacenamiento persistente, campos numéricos con decimales (`NumberInput`, punto o coma), pausas de suplementos con fecha, edición de registros que conserva sus valores originales y promedios sin el día en curso (interruptor en Análisis).
 - **Global:** registro rápido (FAB en móvil y panel en escritorio), hojas de agua, peso y suplementos, toasts, ErrorBoundary por ruta, vuelta automática a «hoy» al cambiar de día, aviso de vista previa en hosts de claude, banner de datos demo.
 
 ## 6. Estructura de la base de datos
 
-Es local: IndexedDB, base `keyval-store` de idb-keyval, una sola clave `bitacora-v1` con el JSON de Zustand persist (`{ state, version: 1 }`). Los tipos están en `src/store/types.ts`.
+Es local: IndexedDB, base `keyval-store` de idb-keyval, una sola clave `bitacora-v1` con el JSON de Zustand persist (`{ state, version: 2 }`). Claves auxiliares: `bitacora-rescate-<fecha ISO>` (copias intactas antes de reparar o restaurar) y `bitacora-antes-de-importar` (para «Deshacer»). Los tipos están en `src/store/types.ts`.
 
 ```
 DataState
@@ -135,7 +145,7 @@ DataState
 │    id, brand, name, form, servingLabel, totalPerServing? { amount, unit, label },
 │    ingredients: SuppIngredient[] { key: NutrientKey|"custom", name, amount, unit "mg"|"g"|"µg"|"UI"|"kcal" },
 │    dosePerIntake, times ["HH:mm"], days [0..6] (0 = domingo), startDate, expiryDate?,
-│    price? (MXN), servingsPerContainer?, inventory (porciones), reorderDays, active, notes?, demo?, createdAt
+│    price? (MXN), servingsPerContainer?, inventory (porciones), reorderDays, active, pauses?: { from, to? }[] (rangos [from, to) en los que estuvo pausado), notes?, demo?, createdAt
 ├─ suppLogs: SuppLog[]          id, suppId, date, time, servings, slot? ("HH:mm" programado), demo?
 ├─ purchases: Purchase[]        id, suppId, date, price, servings, demo?
 ├─ templates: Template[]        id, name, items: TemplateItem[] (foodId, food, grams, qty, servingLabel, meal), createdAt, demo?
@@ -146,7 +156,8 @@ DataState
      name, theme "dark"|"light"|"system",
      targets: { entreno: Targets, descanso: Targets }   (Targets: kcal, protein, fat, carbs, fiber, water ml, sodium mg)
      targetsDemo?, weekPattern: DayType[7], microRefs: Partial<Record<NutrientKey, number>>,
-     goalWeight?, reminders { water, meals, mealTimes[3], supplements }, onboarded
+     goalWeight?, reminders { water, meals, mealTimes[3], supplements, backup }, onboarded,
+     includeToday (promedios con el día en curso; por defecto false), lastBackupAt?, backupSnoozeUntil?
 ```
 
 **Catálogo (no persistido, en código):** `Food { id, name, brand?, category, state "crudo"|"cocido"|"listo"|"platillo", unit, per100: Nutrients, servings: {label, g}[], aliases?, quality, source "base"|"receta"|"propio"|"off", ingredients? }`. Los ids de la base son *kebab-case* (`pechuga-cocida`), las recetas llevan el prefijo `r-` (`r-enmoladas`), los alimentos propios `u-` y los de Open Food Facts `off-<código>`. Dentro de una receta, un ingrediente puede apuntar a otra receta por su id **sin** prefijo (por ejemplo `pechuga-empanizada`). Al resolverlo, busca también `"r-" + id`.
@@ -159,10 +170,14 @@ DataState
 2. Los planificados (`planned: true`) no cuentan en los totales reales (`dayTotals(…, "real")`).
 3. Los suplementos suman nutrientes a los totales del día (`suppNutrients`). Conversiones: g, mg y µg entre sí; UI a µg solo para vitamina D (× 0.025). Los ingredientes `custom` (como la creatina) no son nutrientes y se muestran aparte.
 4. Registrar una toma descuenta inventario y borrarla lo devuelve. Una compra suma inventario, excepto la compra inicial al crear el suplemento (`addPurchase(p, false)`).
-5. **Los días sin registro no son cero:** promedios y promedios móviles usan solo días con registro (`rolling`, `avg`, `averageNutrients`).
+5. **Los días sin registro no son cero:** promedios y promedios móviles usan solo días con registro (`rolling`, `avg`, `averageNutrients`). **El día en curso no entra en promedios** salvo `settings.includeToday` (`historyEnd`, `forAverage`); la barra de hoy sí se dibuja.
 6. Cumplimiento de objetivos (`goalsForDay`): calorías dentro de ±10 %, proteína ≥95 %, fibra ≥90 %, agua ≥95 % y suplementos al 100 %. Sin objetivo o sin datos, el resultado es `null` y no cuenta.
 7. La app no calcula calorías ni dosis por su cuenta: todos los objetivos los captura el usuario. Las referencias de micronutrientes son IDR de NASEM para un hombre de 19 a 30 años y se pueden editar.
-8. Los datos demo llevan `demo: true` (y `settings.targetsDemo`); `clearDemo` los elimina sin tocar los datos reales.
+8. Los datos demo llevan `demo: true` (y `settings.targetsDemo`); `clearDemo` los elimina sin tocar los datos reales. Si registraste tomas reales en un suplemento demo, ese suplemento se conserva (sin marca demo) para no dejar tomas huérfanas.
+9. **Pausar un suplemento no borra su historial:** usa `setSupplementActive`, que guarda el rango en `pauses`. `scheduledOn` excluye solo las fechas dentro de una pausa.
+10. **Editar un registro conserva sus valores originales** (snapshot, `snapshotFood`). Solo cambian si se pulsa «Usar los valores actuales de la base».
+11. **Nunca se borran datos reales para «arreglar» algo:** importar es todo o nada (`parseBackup` + `importData`), y reparar guarda antes una copia de rescate. No se inventan datos para ocultar errores.
+12. **Números escritos por la persona:** siempre con `parseDecimal` o `NumberInput` (punto o coma decimal). No uses `parseFloat`/`parseInt` en entradas.
 
 ## 7. Funcionalidades pendientes
 
@@ -171,18 +186,24 @@ En orden sugerido:
 1. **Verificar el despliegue en GitHub Pages** (ver sección 9) y probar la app instalada en un teléfono real, incluido Open Food Facts.
 2. **Administrar alimentos propios y recetas:** hoy se crean, pero no hay pantalla para editarlos o borrarlos. La acción `deleteCustomFood` existe y le falta interfaz.
 3. **Editar plantillas** (hoy solo se crean y se borran) y guardar plantillas de un día completo desde el Planificador.
-4. **Migraciones de persistencia:** si cambia la forma de `DataState`, sube `version` en `persist` y agrega `migrate`.
 5. **Importar CSV** (hoy solo se importa el respaldo JSON) y, opcionalmente, los respaldos de la app anterior «Mis comidas» (`mc.*`).
 6. **Sincronización opcional en la nube** (Supabase u otra) con cuenta. Debe ser opcional y respetar la privacidad; hoy todo es local.
 7. **Notificaciones push reales** (requieren servidor y VAPID). Hoy se usa el `.ics`.
 8. **Separar el bundle en chunks** (~1 MB, ~300 KB gzip): carga diferida de Análisis y Recharts con `React.lazy`.
 9. **Migrar a Recharts 3** y revisar los cambios de API en tooltips y `Cell`.
-10. **ESLint, Prettier y pruebas unitarias** (Vitest) para `calc.ts`, `search.ts` y `ics.ts`.
+10. **ESLint y Prettier**; ampliar pruebas unitarias a `search.ts`, `ics.ts` y `off.ts`.
 11. **Ampliar micronutrientes en la base** (muchos alimentos no traen vitamina D, B12, etc.) y agregar más platillos y productos mexicanos.
 12. **Mejoras de UX:** arrastrar y soltar en el Planificador, guardar las casillas de la lista de compras, proyección de peso, tendencia por composición corporal y edición de registros de agua desde el Resumen.
 13. **Accesibilidad de las gráficas con teclado** (hoy los tooltips son de mouse o toque; la tabla funciona como alternativa).
+14. **Fase de identidad visual y UX** (acordada): rediseño, revisión de colores de macros como texto y de la validación para daltonismo.
+15. **Dependencias con cambio mayor:** Vite 5 → 6+ (avisos de esbuild/vite solo del servidor de desarrollo) y `vite-plugin-pwa`/`workbox-build` (serialize-javascript). Solo afectan la compilación, no la app publicada.
+16. **CSV:** proteger celdas que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas en Excel).
+17. `dateRange` se corta en 800 días; quitar el meta `claude:search` de `index.html`.
 
 ## 8. Errores y limitaciones conocidos
+
+- **Al abrir con JSON ilegible** en el almacenamiento, la app arranca vacía y guarda el original en una copia de rescate (con aviso). Al primer cambio, la clave principal se sobrescribe; el original sigue en la copia de rescate.
+- **Almacenamiento persistente:** Chrome suele concederlo solo con la app instalada o con uso frecuente; Firefox pregunta; algunos navegadores (por ejemplo, el de Huawei) pueden no informar el estado.
 
 - **Open Food Facts no se probó de punta a punta:** el entorno de desarrollo bloquea la red. Se asume CORS abierto en `world.openfoodfacts.org`. Verifícalo en un dispositivo real (búsqueda y código de barras) y maneja otros formatos de energía si aparecen.
 - **`BarcodeDetector`** solo existe en navegadores basados en Chromium. En otros, el botón de escanear no aparece y el código se escribe a mano.
@@ -198,7 +219,7 @@ En orden sugerido:
 
 ## 9. Instrucciones para continuar
 
-1. `npm ci`, luego `npm run dev`. Antes de cada commit: `npm run build` (incluye la revisión de tipos) y `python scripts/e2e/flow.py`.
+1. `npm ci`, luego `npm run dev`. Antes de cada commit: `npm test`, `npm run build` (incluye la revisión de tipos) y `python scripts/e2e/flow.py`.
 2. **Convenciones:**
    - Todo texto visible en es-MX.
    - Formatea números con `fmt`, `fmtFixed` y `money` de `lib/utils.ts`; nunca con `toFixed` directo en la interfaz.
@@ -209,11 +230,11 @@ En orden sugerido:
    - Colores solo por token (`text-protein`, `rgb(var(--fat))`), nunca hex en componentes.
 3. **Para agregar un nutriente:** agrégalo a `NutrientKey` y `NUTRIENTS` en `data/nutrients.ts`; si va en la tabla base, súmalo a `COLS` en `data/foods.ts` al final para no desfasar las columnas; mapéalo en `lib/off.ts` y, si aplica, en `MICRO_KEYS` o `DEFAULT_MICRO_REFS`.
 4. **Para agregar alimentos:** agrega filas a `ROWS` en `data/foods.ts` (valores por 100 g o ml en el orden de `COLS`) o recetas a `DEFS` en `data/recipes.ts` (ingredientes en gramos).
-5. **Si cambias la forma de los datos persistidos:** sube la versión y escribe `migrate`. Nunca borres campos que los respaldos existentes ya traen.
+5. **Si cambias la forma de los datos persistidos:** sube `DATA_VERSION` en `schema.ts`, agrega `migrations[versión anterior]`, actualiza los validadores (`VALIDATORS`, `SETTINGS_FIELDS`) y `defaultSettings`, y agrega una prueba en `tests/schema.test.ts`. Las migraciones deben tolerar datos incompletos. Nunca borres campos que los respaldos existentes ya traen.
 6. **Git:** trabaja en ramas desde `main` y fusiona a `main` para desplegar (el flujo de Pages corre en cada push a `main`).
 
 ### Estado del repositorio
 
-- Rama: **`main`** (única). Todo el código está en el commit más reciente de `main`.
+- Ramas: **`main`** (publicada) y **`phase-1-stability`** (Fase 1, sin fusionar ni subir; espera aprobación).
 - Remoto: `origin` → **https://github.com/EmnreKan/bitacora** (público).
 - Despliegue: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (requiere **Settings → Pages → Source: GitHub Actions**). URL esperada: `https://emnrekan.github.io/bitacora/`.

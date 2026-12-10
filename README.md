@@ -4,9 +4,16 @@ App web instalable (PWA) para registrar comidas con macros y micronutrientes, ag
 
 **Los datos viven en el dispositivo.** No hay cuentas ni servidores: todo se guarda en IndexedDB y se puede exportar a CSV o respaldar en JSON.
 
+## Cuidar tus datos
+
+- **Respaldo semanal.** Si tienes datos reales y pasan 7 días sin respaldo, la app muestra un aviso con el botón «Descargar respaldo». También puedes activar el evento semanal en el calendario (Perfil → Recordatorios). Guarda el archivo fuera del teléfono: correo, nube o computadora.
+- **Importar es seguro.** El respaldo se revisa completo antes de cargarlo. Si tiene un solo dato inválido, no se carga nada y se muestra la lista de errores. Después de importar aparece «Deshacer».
+- **Si algo se daña.** Al abrir, la app conserva todo lo válido, aparta lo dañado y guarda una *copia de rescate* intacta (Perfil → Copias de rescate). Si la app no puede arrancar, muestra una pantalla de recuperación para descargar una copia de emergencia, reparar o restaurar un respaldo. Nunca borra tus datos para «arreglarse».
+- **Almacenamiento protegido.** La app pide al navegador que no borre sus datos por falta de espacio. En Perfil ves si lo concedió; en algunos navegadores solo se concede con la app instalada.
+
 ## Requisitos
 
-- Node.js 20 o superior (se desarrolló con Node 22).
+- Node.js 20 o superior (probado con Node 22 y 26).
 - npm 10 o superior.
 
 ## Ejecutar en local
@@ -41,18 +48,24 @@ npm run preview   # sirve dist/ en http://localhost:4173 para probar el build
 
 Abre la URL publicada en el navegador del teléfono y elige **«Agregar a pantalla de inicio»** o **«Instalar app»**. Después funciona sin internet, excepto la búsqueda de productos de marca, que consulta Open Food Facts.
 
-## Pruebas de navegador
+## Pruebas
 
-Hay dos scripts de Playwright (Python) en `scripts/e2e/`:
+**Unitarias** (Vitest, en `tests/`): cálculos, conversiones, decimales, catálogo, validación, migraciones, reparación, respaldos y persistencia sobre IndexedDB simulada.
+
+```bash
+npm test
+```
+
+**De navegador** (Playwright en Python, en `scripts/e2e/`):
 
 ```bash
 pip install playwright && python -m playwright install chromium
 npm run build
-python scripts/e2e/flow.py      # flujo completo desde cero: objetivos, suplemento, comida, agua, peso, plan, CSV y persistencia
+python scripts/e2e/flow.py      # flujo completo con verificaciones; termina con código 1 si algo falla
 python scripts/e2e/screens.py   # capturas en móvil y escritorio con datos demo
 ```
 
-Las capturas se guardan en `/tmp/bitacora-e2e-*` (cámbialo con la variable `OUT`).
+`flow.py` revisa decimales, importaciones dañadas, «Deshacer», datos demo, desbordes a 390 px, persistencia, reparación y la pantalla de recuperación. Las capturas se guardan en la carpeta temporal del sistema (cámbialo con la variable `OUT`).
 
 ## Módulos
 
@@ -64,4 +77,4 @@ React 18 · TypeScript · Vite 5 · Tailwind CSS 3 · componentes estilo shadcn/
 
 ## Aviso
 
-Los valores nutrimentales son aproximados (tablas de referencia y recetas típicas). La app no da recomendaciones médicas ni dosis: los objetivos y las dosis los captura el usuario.
+Los valores nutrimentales son aproximados (tablas de referencia y recetas típicas). Arroz, pasta, frijol y papa tienen versión «con sal» y «sin sal» con el sodio de USDA FoodData Central (SR Legacy). La app no da recomendaciones médicas ni dosis: los objetivos y las dosis los captura el usuario.
