@@ -9,7 +9,7 @@ export const STORE_KEY = "bitacora-v1";
 
 export const defaultSettings = (): Settings => ({
   name: "",
-  theme: "dark",
+  theme: "system",
   targets: { entreno: {}, descanso: {} },
   weekPattern: ["descanso", "entreno", "entreno", "descanso", "entreno", "entreno", "descanso"],
   microRefs: { ...DEFAULT_MICRO_REFS },
@@ -112,8 +112,9 @@ export const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   weekPattern: arr(oneOf(DAY_TYPES), { len: 7 }), microRefs: record(oneOf(NUTRIENT_KEYS), num({ gt: 0 })), goalWeight: opt(num({ min: 30, max: 300 })),
   reminders: obj({ water: bool, meals: bool, supplements: bool, backup: bool, mealTimes: arr(str) }), onboarded: bool, includeToday: bool,
   lastBackupAt: opt(str), backupSnoozeUntil: opt(date),
+  mascots: opt(oneOf(["ambos", "bro", "bun", "ninguno"])), motion: opt(oneOf(["sistema", "reducido"])),
 };
-const OPTIONAL_SETTINGS = new Set<keyof Settings>(["targetsDemo", "goalWeight", "lastBackupAt", "backupSnoozeUntil"]);
+const OPTIONAL_SETTINGS = new Set<keyof Settings>(["targetsDemo", "goalWeight", "lastBackupAt", "backupSnoozeUntil", "mascots", "motion"]);
 const favorites = arr(nonEmpty);
 const dayTypes = record(date, oneOf(DAY_TYPES));
 

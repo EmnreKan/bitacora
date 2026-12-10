@@ -48,6 +48,8 @@ export interface Template { id: string; name: string; items: TemplateItem[]; cre
 export type DayType = "entreno" | "descanso";
 export interface Targets { kcal?: number; protein?: number; fat?: number; carbs?: number; fiber?: number; water?: number; sodium?: number }
 
+export type MascotPref = "ambos" | "bro" | "bun" | "ninguno";
+
 export interface Settings {
   name: string;
   theme: "dark" | "light" | "system";
@@ -63,6 +65,10 @@ export interface Settings {
   /** Última vez que se descargó un respaldo completo (ISO) y hasta cuándo se pospuso el aviso semanal. */
   lastBackupAt?: string;
   backupSnoozeUntil?: string;
+  /** Bro & Bun: quién aparece (por defecto ambos). Opcional: no requiere migración. */
+  mascots?: MascotPref;
+  /** Animaciones: "sistema" sigue la preferencia del teléfono; "reducido" las apaga siempre. */
+  motion?: "sistema" | "reducido";
 }
 
 export interface DataState {
