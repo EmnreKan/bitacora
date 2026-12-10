@@ -6,7 +6,7 @@ Este documento es para el próximo agente o desarrollador. Léelo completo antes
 
 Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada para usarse en México siguiendo el plan de un nutriólogo (objetivos que captura el usuario, nunca calculados por la app). Todo el texto de la interfaz va en español de México, con unidades métricas y montos en MXN.
 
-**Rama con la versión más reciente:** `main` (incluye la Fase 1: estabilidad y confiabilidad).
+**Rama con la versión más reciente:** `main` (incluye la Fase 1: estabilidad y confiabilidad). La Fase 2 (identidad, diseño y experiencia) avanza en `phase-2-product-experience`; la entrega 2A está documentada en `docs/fase-2a.md`.
 
 ## 2. Comandos
 
@@ -26,11 +26,11 @@ No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cad
 ## 3. Arquitectura y tecnologías
 
 - **React 18 + TypeScript estricto + Vite 5.** El alias `@/` apunta a `src/`, configurado en `vite.config.ts` y `tsconfig.json`.
-- **Tailwind CSS 3.** Los colores salen de variables CSS en canales RGB (`rgb(var(--brand) / <alpha-value>)`), así que funcionan los modificadores de opacidad. Solo se generan las opacidades de la escala por defecto (`/10`, `/15`, `/20`…) o valores arbitrarios (`bg-brand/[0.06]`). Un `/12` no genera ninguna clase.
+- **Tailwind CSS 3.** Los colores salen de `src/design/tokens.css` como canales RGB (`rgb(var(--primary) / <alpha-value>)`), así que funcionan los modificadores de opacidad. Solo se generan las opacidades de la escala por defecto (`/10`, `/15`, `/20`…) o valores arbitrarios (`bg-primary/[0.06]`). Un `/12` no genera ninguna clase.
 - **Componentes estilo shadcn/ui, escritos a mano** en `src/components/ui.tsx` sobre Radix: Dialog para las hojas, Switch y DropdownMenu. No se usó el CLI de shadcn.
 - **Iconos:** `lucide-react` 0.460. `LineChart`, `BarChart3` y `MoreHorizontal` no existen en esta versión: usa `ChartLine`, `ChartColumn` y `Ellipsis`.
 - **Gráficas:** Recharts 2.13. Está deprecado en favor de v3; ver pendientes.
-- **Animación:** Framer Motion, con `MotionConfig reducedMotion="user"` en `App.tsx`. Las hojas usan keyframes CSS de `index.css`.
+- **Animación:** Framer Motion. `MotionConfig` usa `"user"` o `"always"` según `settings.motion` (`useMotionPref` en `App.tsx`, que también pone la clase `reduce-motion` en `<html>`). Las hojas y los personajes usan keyframes CSS de `index.css`.
 - **Estado:** Zustand.
   - `src/store/store.ts` guarda los datos persistentes y sus acciones. Usa `persist` sobre IndexedDB con la clave `bitacora-v1` y **versión 2** (`DATA_VERSION`). `partialize` = `pickData`; `migrate` = `migrateData`; `merge` pasa todo por `repairData` y, si hubo daños, guarda una copia de rescate y deja un aviso.
   - `src/store/schema.ts` es la fuente de verdad del formato: valores por defecto, validadores por colección (`validateData`), reparación sin inventar datos (`repairData`), migraciones (`migrations[n]` lleva de n a n+1), lectura estricta de respaldos (`parseBackup`, todo o nada) y combinación (`mergeBackup`).
@@ -53,7 +53,14 @@ No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cad
 src/
   App.tsx                 shell, tema, bienvenida, ErrorBoundary por ruta, hojas globales, pide almacenamiento persistente
   main.tsx                arranque, RootBoundary y registro del service worker
-  index.css               tokens de diseño (claro/oscuro), animaciones
+  index.css               capas base y componentes, animaciones (importa design/tokens.css)
+  design/
+    tokens.css            ÚNICA fuente de colores, tipografía y movimiento de ambos temas
+    LogoMark.tsx          logo (mismo dibujo que los íconos de la PWA)
+  mascots/
+    draw.ts               dibujo SVG de Bro y Bun por partes (pose, ojos, boca, brazos, accesorios)
+    states.ts             10 estados oficiales, frases y elección estable por semilla
+    Mascot.tsx            MascotArt, Mascot (con frase), useMascotWho (respeta el ajuste)
   components/
     AppShell.tsx          navegación (sidebar/bottom nav), useRoute, PageTitle, Logo
     ui.tsx                Button, Card, Sheet, Segmented, Switch, Field/Input/NumberInput/Select, Ring, Bar, Badge, Toaster, EmptyState, Stat
@@ -83,38 +90,40 @@ src/
     shared/QuickSheets.tsx (DateStrip, agua, peso, checklist de suplementos), charts.tsx (ChartCard, tooltip, ejes), Recovery.tsx
 tests/                    pruebas unitarias (Vitest 4, que usa su propio Vite 8 solo para pruebas, + fake-indexeddb)
 scripts/e2e/              pruebas Playwright en Python
+scripts/brand/icons.py    genera public/icon-*.png desde el logo
 .github/workflows/        despliegue a GitHub Pages
 ```
 
 ## 4. Sistema de diseño e identidad visual
 
-- **Nombre:** Bitácora. **Logo:** en la interfaz, el componente `Logo` es un cuadro esmeralda redondeado con una hoja de Lucide; los íconos de `public/icon-*.png` son un anillo esmeralda con una hoja. (La identidad visual se revisará en una fase dedicada.)
-- **Tema principal oscuro** (clase `dark` en `<html>`, que es el valor por defecto), con tema claro y modo sistema opcionales. El tema se guarda en `settings.theme` y en `localStorage["bitacora.theme"]`; un script en `index.html` lo aplica antes del primer pintado para evitar el parpadeo.
-- **Tokens** (`src/index.css`), como canales RGB:
+- **Nombre:** Bitácora. **Logo:** `LogoMark` (`src/design/LogoMark.tsx`): una «b» redondeada sobre un cuadro de esquinas suaves con un punto cálido. Usa los tokens, así que cambia con el tema. Los íconos de `public/` se generan con `scripts/brand/icons.py` (tema claro).
+- **Temas:** claro «Electric Blue» y oscuro «Solar Energy» (clase `dark` en `<html>`). **Por defecto «Sistema»** (sigue al teléfono). El tema se guarda en `settings.theme` y en `localStorage["bitacora.theme"]`; un script en `index.html` lo aplica antes del primer pintado para evitar el parpadeo.
+- **Tokens** (`src/design/tokens.css`), como canales RGB. Los componentes usan solo nombres semánticos:
 
-| Token | Oscuro | Claro | Uso |
+| Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `bg` | #0B0C0E | #F6F6F4 | fondo grafito |
-| `surface` | #141518 | #FFFFFF | tarjetas |
-| `raised` | #1C1D21 | #F1F1EF | controles, chips |
-| `line` | #26272C | #E4E4E0 | bordes, pistas |
-| `ink` / `muted` / `faint` | #EDEDEF / #A0A1A9 / #8A8B93 | #111214 / #595A62 / #62636B | texto (todos ≥4.5:1 sobre sus fondos) |
-| `brand` | #10B981 | #03694C | esmeralda: calorías, acciones primarias, cumplimiento |
-| `protein` | #EF5A6F | #E0294F | proteína |
-| `fat` | #9B7BF2 | #7C4DEB | grasa |
-| `carbs` | #CC8B12 | #B7791F | carbohidratos |
-| `fiber` | #1FA896 | #0E9384 | fibra |
-| `water` | #4C8DF6 | #1D4ED8 | agua |
-| `micro` | #E879F9 | #C026D3 | vitaminas y minerales |
-| `warn` / `danger` | #F5A524 / #F2555A | #92400E / #B91C1C | solo para estados: inventario bajo, caducidad, borrar |
+| `bg` | #F5F7FC | #17181C | fondo |
+| `surface` | #FFFFFF | #26282F | tarjetas |
+| `raised` / `line` | #EEF2FA / #DDE3EF | #30333C / #3A3D47 | controles, chips / bordes, pistas |
+| `ink` / `muted` / `faint` | #17233C / #55627A / #5F6B84 | #FFFFFF / #B4B7C2 / #A0A3AE | texto (≥4.5:1) |
+| `primary` / `on-primary` | #3563E9 / blanco | #D8FA54 / #17181C | acciones primarias, cumplimiento |
+| `primary-soft` / `primary-ink` | #E4ECFD / #2448B8 | #2F3520 / #D8FA54 | fondo teñido / texto de marca sobre fondos teñidos |
+| `secondary`, `warm`, `accent` | #83B4FF, #FFB547, #8B6CF0 | #8B9AFF, #FF914D, #8B9AFF | **solo relleno** (no alcanzan 4.5:1 como texto) |
+| `warm-ink` | #9A5B00 | #FF914D | texto cálido |
+| `hero` / `hero-ink` | #3563E9 / blanco | #D8FA54 / #17181C | bloque héroe del Resumen |
+| `protein` / `fat` / `carbs` / `fiber` | #E5484D / #7C5CE8 / #C27A0E / #0E9384 | #FF914D / #8B9AFF / #FFD166 / #4FD1C5 | macros (puntos, barras, gráficas) |
+| `water` / `micro` | #1A70B0 / #C026D3 | #6FB3FF / #F28BD8 | agua, micronutrientes |
+| `warn` / `danger` / `success` | #9A5B00 / #C42B2B / #0F7A3B | #FFB547 / #FF8A8A / #B8F56E | estados |
 
-- **Contraste (Fase 1):** `faint`, `brand`, `water`, `warn` y `danger` del tema claro se oscurecieron para cumplir WCAG AA en texto. Las pastillas usan fondo `/10` (no `/15`) para no bajar el contraste. Los colores de macros **no** se usan como color de texto pequeño (no alcanzan 4.5:1 en claro): en texto, la etiqueta P/G/C lleva el significado y el color va en un punto o barra.
-- **Paleta de macros validada para daltonismo** en ambos temas (contraste ≥3:1 con la superficie y separación CVD ≥8 entre vecinos) **con el orden P, G, C, Fibra**. Ese orden sigue el de MacroFactor. Si lo cambias o agregas series, vuelve a validar: el orden proteína-carbohidratos queda por debajo del umbral.
+- **Avisos y alertas:** fondo teñido (`bg-warm/15`, `bg-danger/10`) con **texto `ink`** y el icono en color. No pongas texto `warn`/`danger` sobre su propio tinte: no alcanza el contraste.
+- **Contraste:** todos los textos cumplen WCAG AA (axe-core, 48 vistas en 2A). Las pastillas y botones de borrar usan fondo `/10` (no `/15`) para no bajar el contraste. Los colores de macros **no** se usan como color de texto pequeño (no alcanzan 4.5:1 en claro): en texto, la etiqueta P/G/C lleva el significado y el color va en un punto o barra.
+- **Paleta de macros validada para daltonismo** (Fase 2A) en ambos temas con simulación protan, deutan y tritan: separación mínima 19.5 ΔE en claro y 13.5 ΔE en oscuro, **con el orden P, G, C, Fibra**. En claro, proteína, carbohidratos y fibra quedan entre 3.4 y 3.9:1 con el blanco: solo para gráficas y puntos, nunca como texto. Si cambias o agregas series, vuelve a validar.
 - `warn` y `danger` se reservan para estados y siempre van con icono y texto. No se usa rojo para "te pasaste de calorías": la app no castiga ni culpa al usuario.
-- **Tipografía:** Geist Variable (`@fontsource-variable/geist`, empaquetada para funcionar sin conexión) con números tabulares. Títulos de 26 a 30 px con `tracking-tight`, texto de 14 a 15 px, etiquetas de 12 a 13 px.
-- **Forma:** tarjetas `rounded-2xl` con borde de 1 px y sombra sutil (`shadow-card`). Todo lo tocable mide al menos 44 × 44 px (botones `sm` e `icon`, `Segmented`, área del `Switch`, chips con `button.chip`, tira de fechas, enlaces de avisos). Las tarjetas llevan `min-w-0` y las rejillas `grid-cols-1` para que las tablas se desplacen dentro de su tarjeta y nunca ensanchen la página.
+- **Tipografía:** Bricolage Grotesque Variable para `h1`, `h2`, títulos de tarjeta y de hoja y números grandes (clase `display` o `font-display`), y Geist Variable para el texto, con números tabulares. Ambas de `@fontsource-variable/*`, empaquetadas para funcionar sin conexión. Títulos de página de 30 a 36 px, texto de 14 a 15 px, etiquetas de 12 a 13 px.
+- **Forma:** tarjetas `rounded-3xl` (28 px) con borde de 1 px y **sin sombra**; la sombra `shadow-float` se reserva para el botón + y las hojas. Botones `rounded-2xl` con `active:scale-[.97]`. Iconos Lucide con trazo 1.75 (regla en `index.css`). Todo lo tocable mide al menos 44 × 44 px (botones `sm` e `icon`, `Segmented`, área del `Switch`, chips con `button.chip`, tira de fechas, enlaces de avisos). Las tarjetas llevan `min-w-0` y las rejillas `grid-cols-1` para que las tablas se desplacen dentro de su tarjeta y nunca ensanchen la página.
 - **Gráficas:** rejilla horizontal tenue, ejes sin líneas, barras con extremos redondeados de 4 px, líneas de 2 px, tooltips propios (`ChartTooltip`), leyenda cuando hay dos series o más y botón «ver tabla» en cada `ChartCard`. Nunca dos ejes Y. Los días sin registro no se dibujan como cero.
-- **Microinteracciones:** anillos y barras animados, brillo al completar un anillo (`Ring`), `pop` al marcar una toma, `layoutId` en `Segmented` y toasts.
+- **Bro & Bun** (`src/mascots/`): SVG generado en código con paleta propia fija (es ilustración, no cambia con el tema). 10 estados en `POSES`, frases en `LINES`. Usa siempre `MascotArt`/`Mascot`/`useMascotWho`: respetan `settings.mascots` ("ninguno" no dibuja nada) y van con `aria-hidden` y `pointer-events: none`. **Reglas de las frases:** sin culpa, sin hablar de peso, calorías, dietas, ejercicio excesivo ni suplementos, sin calificar alimentos; reaccionan a registrar, a la constancia y al descanso (prueba en `tests/design.test.ts`).
+- **Microinteracciones:** transición entre pantallas, entrada y «respiración» de los personajes, anillos y barras animados, brillo al completar un anillo (`Ring`), `pop` al marcar una toma, `layoutId` en `Segmented` y toasts.
 - **Tono del texto:** español de México en segunda persona, directo y sin culpa. Nada de emojis como iconos.
 
 ## 5. Funcionalidades implementadas
@@ -157,7 +166,8 @@ DataState
      targets: { entreno: Targets, descanso: Targets }   (Targets: kcal, protein, fat, carbs, fiber, water ml, sodium mg)
      targetsDemo?, weekPattern: DayType[7], microRefs: Partial<Record<NutrientKey, number>>,
      goalWeight?, reminders { water, meals, mealTimes[3], supplements, backup }, onboarded,
-     includeToday (promedios con el día en curso; por defecto false), lastBackupAt?, backupSnoozeUntil?
+     includeToday (promedios con el día en curso; por defecto false), lastBackupAt?, backupSnoozeUntil?,
+     mascots? "ambos"|"bro"|"bun"|"ninguno" (Fase 2A; ausente = ambos), motion? "sistema"|"reducido" (Fase 2A; ausente = sistema)
 ```
 
 **Catálogo (no persistido, en código):** `Food { id, name, brand?, category, state "crudo"|"cocido"|"listo"|"platillo", unit, per100: Nutrients, servings: {label, g}[], aliases?, quality, source "base"|"receta"|"propio"|"off", ingredients? }`. Los ids de la base son *kebab-case* (`pechuga-cocida`), las recetas llevan el prefijo `r-` (`r-enmoladas`), los alimentos propios `u-` y los de Open Food Facts `off-<código>`. Dentro de una receta, un ingrediente puede apuntar a otra receta por su id **sin** prefijo (por ejemplo `pechuga-empanizada`). Al resolverlo, busca también `"r-" + id`.
@@ -195,10 +205,10 @@ En orden sugerido:
 11. **Ampliar micronutrientes en la base** (muchos alimentos no traen vitamina D, B12, etc.) y agregar más platillos y productos mexicanos.
 12. **Mejoras de UX:** arrastrar y soltar en el Planificador, guardar las casillas de la lista de compras, proyección de peso, tendencia por composición corporal y edición de registros de agua desde el Resumen.
 13. **Accesibilidad de las gráficas con teclado** (hoy los tooltips son de mouse o toque; la tabla funciona como alternativa).
-14. **Fase de identidad visual y UX** (acordada): rediseño, revisión de colores de macros como texto y de la validación para daltonismo.
+14. **Fase 2 en curso** (rama `phase-2-product-experience`): 2A lista (diseño, temas, Bro & Bun). Siguen 2B (perfil y primer uso), 2C (Inicio adaptable y navegación nueva), 2D (Mi despensa), 2E (hábitos y progreso), 2F (suplementos y análisis, resumen semanal) y 2G (lectura de etiquetas).
 15. **Dependencias con cambio mayor:** Vite 5 → 6+ (avisos de esbuild/vite solo del servidor de desarrollo) y `vite-plugin-pwa`/`workbox-build` (serialize-javascript). Solo afectan la compilación, no la app publicada.
 16. **CSV:** proteger celdas que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas en Excel).
-17. `dateRange` se corta en 800 días; quitar el meta `claude:search` de `index.html`.
+17. `dateRange` se corta en 800 días; (el meta `claude:search` ya se quitó en 2A).
 
 ## 8. Errores y limitaciones conocidos
 
@@ -235,6 +245,6 @@ En orden sugerido:
 
 ### Estado del repositorio
 
-- Ramas: **`main`** (incluye la Fase 1, fusionada el 10 de diciembre de 2026) y `phase-1-stability` (ya fusionada).
+- Ramas: **`main`** (incluye la Fase 1, fusionada el 10 de diciembre de 2026), `phase-1-stability` (ya fusionada) y `phase-2-product-experience` (Fase 2, sin fusionar).
 - Remoto: `origin` → **https://github.com/EmnreKan/bitacora** (público).
 - Despliegue: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (requiere **Settings → Pages → Source: GitHub Actions**). URL esperada: `https://emnrekan.github.io/bitacora/`.

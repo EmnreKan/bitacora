@@ -2,6 +2,8 @@
 
 App web instalable (PWA) para registrar comidas con macros y micronutrientes, agua, peso y suplementos. Incluye planificador de menús y un módulo de análisis tipo dashboard. Está en español (es-MX), usa sistema métrico y pesos mexicanos.
 
+**Dos temas:** claro «Electric Blue» y oscuro «Solar Energy», con cambio automático según el teléfono. **Bro & Bun**, un brócoli flojo y un pan atlético, te acompañan con frases cortas; nunca juzgan lo que comes y se pueden apagar en Perfil.
+
 **Los datos viven en el dispositivo.** No hay cuentas ni servidores: todo se guarda en IndexedDB y se puede exportar a CSV o respaldar en JSON.
 
 ## Cuidar tus datos
@@ -50,7 +52,7 @@ Abre la URL publicada en el navegador del teléfono y elige **«Agregar a pantal
 
 ## Pruebas
 
-**Unitarias** (Vitest, en `tests/`): cálculos, conversiones, decimales, catálogo, validación, migraciones, reparación, respaldos y persistencia sobre IndexedDB simulada.
+**Unitarias** (Vitest, en `tests/`): cálculos, conversiones, decimales, catálogo, validación, migraciones, reparación, respaldos, persistencia sobre IndexedDB simulada, ajustes de diseño y frases de Bro & Bun.
 
 ```bash
 npm test
@@ -63,6 +65,7 @@ pip install playwright && python -m playwright install chromium
 npm run build
 python scripts/e2e/flow.py      # flujo completo con verificaciones; termina con código 1 si algo falla
 python scripts/e2e/screens.py   # capturas en móvil y escritorio con datos demo
+python scripts/brand/icons.py   # regenera los íconos de la PWA desde el logo
 ```
 
 `flow.py` revisa decimales, importaciones dañadas, «Deshacer», datos demo, desbordes a 390 px, persistencia, reparación y la pantalla de recuperación. Las capturas se guardan en la carpeta temporal del sistema (cámbialo con la variable `OUT`).
@@ -73,7 +76,7 @@ Resumen · Nutrición · Suplementos · Planificador · Análisis · Perfil. La 
 
 ## Stack
 
-React 18 · TypeScript · Vite 5 · Tailwind CSS 3 · componentes estilo shadcn/ui sobre Radix · Lucide · Recharts · Framer Motion · Zustand con persistencia en IndexedDB · vite-plugin-pwa.
+React 18 · TypeScript · Vite 5 · Tailwind CSS 3 (tokens en `src/design/tokens.css`) · Bricolage Grotesque y Geist · componentes estilo shadcn/ui sobre Radix · Lucide · Recharts · Framer Motion · Zustand con persistencia en IndexedDB · vite-plugin-pwa.
 
 ## Aviso
 
