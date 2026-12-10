@@ -13,6 +13,8 @@ import { Analytics } from "@/features/analytics/Analytics";
 import { Profile } from "@/features/profile/Profile";
 import { SuppSheet, WaterSheet, WeightSheet } from "@/features/shared/QuickSheets";
 import { todayISO } from "@/lib/utils";
+import { requestPersistence } from "@/lib/storage";
+import { RecoveryScreen, useStorageStatus } from "@/features/shared/Recovery";
 
 class Boundary extends React.Component<{ children: React.ReactNode }, { err: Error | null }> {
   state = { err: null as Error | null };
@@ -54,6 +56,13 @@ export function App() {
     return () => clearInterval(id);
   }, []);
 
+  const storage = useStorageStatus();
+  const hasReal = useStore((s) => s.entries.some((e) => !e.demo) || s.weights.some((w) => !w.demo));
+  React.useEffect(() => { // pedir almacenamiento persistente cuando ya hay datos reales o la app está instalada
+    if (hydrated && storage.phase === "ready" && (hasReal || matchMedia("(display-mode: standalone)").matches)) void requestPersistence();
+  }, [hydrated, storage.phase, hasReal]);
+
+  if (storage.phase === "failed") return <RecoveryScreen error={storage.error} />;
   if (!hydrated) return <div className="grid min-h-dvh place-items-center"><div className="animate-pulse"><Logo size={40} /></div></div>;
   return (
     <MotionConfig reducedMotion="user">

@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Droplet, Trash2 } from "lucide-react"
 import { useStore } from "@/store/store";
 import { latestWeight, suppSchedule, targetsFor, waterOn } from "@/store/calc";
 import { useUI } from "@/lib/ui-store";
-import { cn, dayLabel, fmt, shiftDate, todayISO, weekStart, capitalize } from "@/lib/utils";
+import { cn, dayLabel, fmt, parseDecimal, shiftDate, todayISO, weekStart, capitalize } from "@/lib/utils";
 import { Bar, Button, Field, Input, Sheet, toast } from "@/components/ui";
 
 export function DateStrip({ date, onChange, allowFuture = true }: { date: string; onChange: (d: string) => void; allowFuture?: boolean }) {
@@ -43,7 +43,7 @@ export function WaterSheet() {
       <Bar value={total} max={target} color="rgb(var(--water))" className="mt-3" height={8} />
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[250, 500, 600, 750, 1000].map((ml) => <Button key={ml} onClick={() => add(ml)} className="h-14 flex-col gap-0"><Droplet size={16} className="text-water" /><span className="text-[13px]">{ml >= 1000 ? "1 L" : ml + " ml"}</span></Button>)}
-        <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); const v = parseInt(custom); if (v > 0 && v < 5000) { add(v); setCustom(""); } }}>
+        <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); const v = Math.round(parseDecimal(custom) ?? NaN); if (v > 0 && v < 5000) { add(v); setCustom(""); } else toast("Escribe los mililitros (1 a 4999).", "warn"); }}>
           <Input inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="ml" className="h-14 text-center" aria-label="Mililitros" />
         </form>
       </div>
@@ -57,7 +57,7 @@ export function WeightSheet() {
   const { sheet, open, date } = useUI(); const st = useStore();
   const last = latestWeight(st); const [kg, setKg] = React.useState(""); const [d, setD] = React.useState(date); const [err, setErr] = React.useState("");
   React.useEffect(() => { if (sheet === "weight") { setKg(last ? String(last.kg) : ""); setD(todayISO()); setErr(""); } }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = () => { const v = parseFloat(kg.replace(",", ".")); if (!(v >= 30 && v <= 300)) { setErr("Escribe un peso entre 30 y 300 kg."); return; } st.addWeight(d, Math.round(v * 10) / 10); toast(`Peso registrado: ${fmt(v, 1)} kg`); open(null); };
+  const save = () => { const v = parseDecimal(kg) ?? NaN; if (!(v >= 30 && v <= 300)) { setErr("Escribe un peso entre 30 y 300 kg."); return; } st.addWeight(d, Math.round(v * 10) / 10); toast(`Peso registrado: ${fmt(v, 1)} kg`); open(null); };
   const recent = [...st.weights].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
     <Sheet open={sheet === "weight"} onOpenChange={(o) => open(o ? "weight" : null)} title="Peso corporal" description="Mejor en ayunas y a la misma hora."

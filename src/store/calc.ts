@@ -7,6 +7,12 @@ import type { DataState, DayType, FoodSnapshot, IngredientUnit, Supplement, Targ
 export const catalogWith = (custom: Food[]) => [...custom, ...CATALOG];
 export const findFood = (id: string, custom: Food[]) => custom.find((f) => f.id === id) ?? CATALOG.find((f) => f.id === id);
 export const snapshot = (f: Food): FoodSnapshot => ({ name: f.name, brand: f.brand, unit: f.unit, per100: f.per100, quality: f.quality, state: f.state });
+/** Alimento para editar un registro: valores del snapshot guardado; porciones de la base si aún existe y usa la misma unidad. */
+export function snapshotFood(e: { foodId: string; food: FoodSnapshot; servingLabel: string; grams: number; qty: number }, base?: Food): Food {
+  const servings = base && base.unit === e.food.unit && base.servings.length ? base.servings : [{ label: e.servingLabel, g: e.grams / (e.qty || 1) }];
+  return { category: base?.category ?? "", source: base?.source ?? "propio", aliases: base?.aliases, ingredients: base?.ingredients,
+    id: e.foodId, name: e.food.name, brand: e.food.brand, unit: e.food.unit, per100: e.food.per100, quality: e.food.quality, state: e.food.state, servings };
+}
 export const entryNutrients = (e: { food: FoodSnapshot; grams: number }) => scaleNutrients(e.food.per100, e.grams / 100);
 
 // ---------- suplementos ----------
@@ -32,7 +38,12 @@ export const suppDailyServings = (s: Supplement) => s.dosePerIntake * s.times.le
 export const daysLeft = (s: Supplement) => { const d = suppDailyServings(s); return d > 0 ? s.inventory / d : null; };
 export const costPerServing = (s: Supplement) => (s.price && s.servingsPerContainer ? s.price / s.servingsPerContainer : null);
 export const costPerDay = (s: Supplement) => { const c = costPerServing(s); return c === null ? null : c * suppDailyServings(s); };
-export const scheduledOn = (s: Supplement, date: string) => s.active && s.startDate <= date && s.days.includes(weekday(date));
+/** ¿La fecha cae en una pausa? Las pausas son [from, to). Un suplemento inactivo sin pausas registradas (datos antiguos) se considera pausado siempre. */
+export function pausedOn(s: Supplement, date: string) {
+  if (s.pauses?.some((p) => date >= p.from && (!p.to || date < p.to))) return true;
+  return !s.active && !s.pauses?.some((p) => !p.to);
+}
+export const scheduledOn = (s: Supplement, date: string) => s.startDate <= date && s.days.includes(weekday(date)) && !pausedOn(s, date);
 
 export function suppSchedule(st: DataState, date: string) {
   const rows: { supp: Supplement; slot: string; dose: number; taken: number; logIds: string[] }[] = [];
@@ -109,8 +120,13 @@ export function rolling(values: (number | null)[], window: number): (number | nu
 }
 export const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
+/** Fecha límite para promedios históricos: hasta ayer, salvo que la persona elija incluir el día en curso. */
+export const historyEnd = (st: DataState, to: string, today = todayISO()) => (st.settings.includeToday || to < today ? to : shiftDate(today, -1));
+/** Valor a usar en un promedio: null si es el día en curso y no se incluye. */
+export const forAverage = (st: DataState, date: string, v: number | null, today = todayISO()) => (date === today && !st.settings.includeToday ? null : v);
+
 export function averageNutrients(st: DataState, from: string, to: string) {
-  const days = dateRange(from, to).filter((d) => hasFoodLog(st, d));
+  const days = dateRange(from, historyEnd(st, to)).filter((d) => hasFoodLog(st, d));
   let sum: Nutrients = {};
   for (const d of days) sum = addNutrients(sum, dayTotals(st, d).total);
   return { days: days.length, avg: days.length ? scaleNutrients(sum, 1 / days.length) : null };
@@ -167,4 +183,24 @@ export function recentFoodIds(entries: DataState["entries"], limit = 12) {
   const seen = new Set<string>(); const out: string[] = [];
   for (const e of [...entries].sort((a, b) => b.createdAt - a.createdAt)) { if (!seen.has(e.foodId)) { seen.add(e.foodId); out.push(e.foodId); } if (out.length >= limit) break; }
   return out;
+}
+
+// ---------- respaldo semanal ----------
+const hasRealData = (st: DataState) => [st.entries, st.water, st.weights, st.suppLogs].some((l) => l.some((x) => !x.demo));
+function firstRealDate(st: DataState) {
+  let min: string | null = null;
+  for (const l of [st.entries, st.water, st.weights, st.suppLogs]) for (const x of l) if (!x.demo && (!min || x.date < min)) min = x.date;
+  return min;
+}
+/** Días desde el último respaldo (o desde el primer registro real si nunca se ha respaldado). null si no hay datos reales. */
+export function daysSinceBackup(st: DataState, today = todayISO()): number | null {
+  if (!hasRealData(st)) return null;
+  const ref = st.settings.lastBackupAt?.slice(0, 10) ?? firstRealDate(st);
+  return ref ? Math.max(0, daysBetween(ref, today)) : null;
+}
+/** ¿Toca recordar el respaldo? Cada 7 días con datos reales, salvo que se haya pospuesto o desactivado. */
+export function backupDue(st: DataState, today = todayISO()) {
+  if (!st.settings.reminders.backup) return false;
+  if (st.settings.backupSnoozeUntil && st.settings.backupSnoozeUntil > today) return false;
+  const d = daysSinceBackup(st, today); return d !== null && d >= 7;
 }

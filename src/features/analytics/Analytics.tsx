@@ -1,10 +1,10 @@
 import * as React from "react";
 import { Bar as RBar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell, ReferenceLine } from "recharts";
 import { useStore } from "@/store/store";
-import { adherence, averageNutrients, avg, dailySeries, goalsForDay, monthlySpend, rolling, targetsFor, weightSeries, type DayPoint } from "@/store/calc";
+import { adherence, averageNutrients, avg, dailySeries, forAverage, goalsForDay, monthlySpend, rolling, targetsFor, weightSeries, type DayPoint } from "@/store/calc";
 import { MICRO_KEYS, NUTRIENT } from "@/data/nutrients";
 import { capitalize, cn, dateRange, dayLabel, daysBetween, fmt, money, monthLabel, shiftDate, todayISO, weekStart } from "@/lib/utils";
-import { Card, CardHeader, EmptyState, Input, Segmented } from "@/components/ui";
+import { Card, CardHeader, EmptyState, Input, Segmented, Switch } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
 import { AXIS, ChartCard, ChartTooltip, GRID } from "@/features/shared/charts";
 import { ChartLine } from "lucide-react";
@@ -23,18 +23,19 @@ export function Analytics() {
 
   const data = React.useMemo(() => {
     const warm = dailySeries(st, shiftDate(from, -89), to);
-    const kRoll = rolling(warm.map((d) => d.kcal), Number(win)); const pRoll = rolling(warm.map((d) => d.protein), Number(win));
+    const kRoll = rolling(warm.map((d) => forAverage(st, d.date, d.kcal)), Number(win)); const pRoll = rolling(warm.map((d) => forAverage(st, d.date, d.protein)), Number(win));
     return warm.map((d, i) => ({ ...d, kAvg: kRoll[i], pAvg: pRoll[i], label: dayLabel(d.date, "tiny") })).slice(89);
   }, [st, from, to, win]);
   const logged = data.filter((d) => d.logged);
+  const loggedHist = logged.filter((d) => forAverage(st, d.date, 1) !== null); // días con registro que cuentan para promedios
   const avgN = averageNutrients(st, from, to).avg;
   const avgTargets = (key: "kcal" | "protein" | "fat" | "carbs" | "fiber" | "water") => avg(dateRange(from, to).map((d) => targetsFor(st, d)[key] ?? null));
   const adh = adherence(st, from, to);
   const wser = weightSeries(st, from, to);
   const wFirst = wser.find((w) => w.trend !== null)?.trend ?? null; const wLast = [...wser].reverse().find((w) => w.trend !== null)?.trend ?? null;
   const spentPeriod = st.purchases.filter((p) => p.date >= from && p.date <= to).reduce((a, p) => a + p.price, 0);
-  const goalsAvg = avg(logged.map((d) => (d.goalsTotal ? d.goalsMet / d.goalsTotal : null)));
-  const estShare = avg(logged.map((d) => d.estimatedShare));
+  const goalsAvg = avg(loggedHist.map((d) => (d.goalsTotal ? d.goalsMet / d.goalsTotal : null)));
+  const estShare = avg(loggedHist.map((d) => d.estimatedShare));
   const interval = n <= 14 ? 0 : n <= 31 ? 3 : Math.ceil(n / 8);
 
   if (!st.entries.length && !st.weights.length) {
@@ -51,7 +52,8 @@ export function Analytics() {
       <PageTitle title="Análisis" subtitle={`${capitalize(dayLabel(from, "tiny"))} – ${dayLabel(to, "tiny")} · ${n} días`} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={period} onChange={setPeriod} options={[{ value: "7", label: "7 d" }, { value: "14", label: "14 d" }, { value: "30", label: "30 d" }, { value: "90", label: "90 d" }, { value: "custom", label: "Personalizado" }]} />
-        {period === "custom" && <div className="flex items-center gap-2"><Input type="date" value={custom.from} max={t} onChange={(e) => setCustom({ ...custom, from: e.target.value || custom.from })} className="h-10 w-auto" aria-label="Desde" /><span className="text-muted">a</span><Input type="date" value={custom.to} max={t} onChange={(e) => setCustom({ ...custom, to: e.target.value || custom.to })} className="h-10 w-auto" aria-label="Hasta" /></div>}
+        <label className="flex min-h-[44px] items-center gap-2 text-[13px] text-muted"><Switch checked={st.settings.includeToday} onCheckedChange={(v) => st.updateSettings({ includeToday: v })} label="Incluir hoy en los promedios" />Incluir hoy en los promedios</label>
+        {period === "custom" && <div className="flex flex-wrap items-center gap-2"><Input type="date" value={custom.from} max={t} onChange={(e) => setCustom({ ...custom, from: e.target.value || custom.from })} className="h-10 w-auto" aria-label="Desde" /><span className="text-muted">a</span><Input type="date" value={custom.to} max={t} onChange={(e) => setCustom({ ...custom, to: e.target.value || custom.to })} className="h-10 w-auto" aria-label="Hasta" /></div>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -62,7 +64,7 @@ export function Analytics() {
         <Kpi label="Peso (tendencia)" value={wLast === null ? "—" : fmt(wLast, 1)} unit="kg" sub={wFirst !== null && wLast !== null ? `${wLast - wFirst > 0 ? "+" : ""}${fmt(wLast - wFirst, 1)} kg en el periodo` : "Sin registros"} />
         <Kpi label="Suplementación" value={adh.pct === null ? "—" : fmt(adh.pct * 100)} unit="%" sub={`Gasto: ${money(spentPeriod)}`} />
       </div>
-      <p className="mt-2 text-[12px] text-faint">Datos reales: {logged.length} días · faltantes: {n - logged.length} · {estShare === null ? "" : `${fmt(estShare * 100)}% de las calorías provienen de valores estimados.`}</p>
+      <p className="mt-2 text-[12px] text-faint">{st.settings.includeToday ? "Los promedios incluyen el día en curso. " : "Los promedios no incluyen hoy porque el día aún no termina. "}Datos reales: {logged.length} días · faltantes: {n - logged.length} · {estShare === null ? "" : `${fmt(estShare * 100)}% de las calorías provienen de valores estimados.`}</p>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <ChartCard title="Calorías diarias" subtitle={`Barras: días con registro · línea: promedio móvil de ${win} días`}
@@ -180,9 +182,9 @@ function bucket(data: (DayPoint & { label: string })[], mode: "day" | "week") {
 
 function GoalsTable({ from, to, data, avgN, avgTargets }: { from: string; to: string; data: DayPoint[]; avgN: ReturnType<typeof averageNutrients>["avg"]; avgTargets: (k: "kcal" | "protein" | "fat" | "carbs" | "fiber" | "water") => number | null }) {
   const st = useStore();
-  const days = dateRange(from, to).filter((d) => data.find((x) => x.date === d)?.logged);
+  const days = dateRange(from, to).filter((d) => data.find((x) => x.date === d)?.logged && forAverage(st, d, 1) !== null);
   const met = (key: string) => { const g = days.map((d) => goalsForDay(st, d).find((x) => x.key === key)?.met ?? null).filter((x) => x !== null); return g.length ? `${g.filter(Boolean).length}/${g.length}` : "—"; };
-  const water = avg(data.map((d) => d.water));
+  const water = avg(data.map((d) => forAverage(st, d.date, d.water)));
   const rows: { label: string; v: number | null; t: number | null; unit: string; key?: string }[] = [
     { label: "Calorías", v: avgN?.kcal ?? null, t: avgTargets("kcal"), unit: "kcal", key: "kcal" },
     { label: "Proteína", v: avgN?.protein ?? null, t: avgTargets("protein"), unit: "g", key: "protein" },
@@ -255,7 +257,7 @@ function Comparisons() {
   const prevMe = shiftDate(ms, -1);
   const summary = (from: string, to: string) => {
     const s = dailySeries(st, from, to); const a = adherence(st, from, to); const w = weightSeries(st, from, to).filter((x) => x.trend !== null);
-    return { kcal: avg(s.map((d) => d.kcal)), protein: avg(s.map((d) => d.protein)), days: s.filter((d) => d.logged).length, total: s.length, adh: a.pct, weight: w.length ? w[w.length - 1].trend : null };
+    return { kcal: avg(s.map((d) => forAverage(st, d.date, d.kcal))), protein: avg(s.map((d) => forAverage(st, d.date, d.protein))), days: s.filter((d) => d.logged).length, total: s.length, adh: a.pct, weight: w.length ? w[w.length - 1].trend : null };
   };
   const cols = [
     { label: "Esta semana", s: summary(ws, t) }, { label: "Semana pasada", s: summary(lastWs, shiftDate(ws, -1)) },

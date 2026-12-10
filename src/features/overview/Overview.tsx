@@ -2,7 +2,7 @@ import * as React from "react";
 import { Bar as RBar, BarChart, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Droplet, Flame, Pill, Plus, Scale, Target, TrendingDown, TrendingUp, UtensilsCrossed, Minus } from "lucide-react";
 import { useStore } from "@/store/store";
-import { avg, dailySeries, dayTotals, dayTypeFor, entryNutrients, goalsForDay, hasTargets, latestWeight, streak, suppSchedule, targetsFor, waterOn, weightChange, weightSeries } from "@/store/calc";
+import { avg, dailySeries, forAverage, dayTotals, dayTypeFor, entryNutrients, goalsForDay, hasTargets, latestWeight, streak, suppSchedule, targetsFor, waterOn, weightChange, weightSeries } from "@/store/calc";
 import { MEALS } from "@/store/types";
 import { useUI } from "@/lib/ui-store";
 import { capitalize, cn, dayLabel, fmt, fmtFixed, fullDate, shiftDate, todayISO } from "@/lib/utils";
@@ -26,7 +26,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
   const lw = latestWeight(st); const wDelta = weightChange(st, 7);
   const spark = weightSeries(st, shiftDate(t, -27), t).map((p) => ({ date: p.date, trend: p.trend }));
   const week = dailySeries(st, shiftDate(date, -6), date);
-  const avgK = avg(week.map((d) => d.kcal)); const avgP = avg(week.map((d) => d.protein)); const logged = week.filter((d) => d.logged).length;
+  const avgK = avg(week.map((d) => forAverage(st, d.date, d.kcal))); const avgP = avg(week.map((d) => forAverage(st, d.date, d.protein))); const logged = week.filter((d) => d.logged).length;
   const meals = MEALS.map((m) => ({ ...m, items: st.entries.filter((e) => e.date === date && e.meal === m.key && !e.planned) })).filter((m) => m.items.length);
   const planned = st.entries.filter((e) => e.date === date && e.planned).length;
   const run = streak(st);
@@ -123,7 +123,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Card>
-          <CardHeader title="Últimos 7 días" subtitle={`${logged} de 7 días con registro · los días sin registro no cuentan como cero`} action={<Button variant="ghost" size="sm" onClick={() => go("analisis")}>Análisis<ArrowRight size={15} /></Button>} />
+          <CardHeader title="Últimos 7 días" subtitle={`${logged} de 7 días con registro · los días sin registro no cuentan como cero${week.some((d) => d.date === todayISO()) && !st.settings.includeToday ? " · los promedios no incluyen hoy" : ""}`} action={<Button variant="ghost" size="sm" onClick={() => go("analisis")}>Análisis<ArrowRight size={15} /></Button>} />
           <div className="grid grid-cols-2 gap-4 px-4 pt-3 md:px-5">
             <Mini label="Promedio de calorías" value={avgK} unit="kcal" target={tg.kcal} />
             <Mini label="Promedio de proteína" value={avgP} unit="g" target={tg.protein} />

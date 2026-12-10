@@ -13,6 +13,7 @@ export function buildICS(st: DataState): { text: string; count: number } {
   if (r.supplements) for (const s of st.supplements.filter((x) => x.active)) for (const t of s.times) events.push({ uid: `s-${s.id}-${t}`, time: t, title: `Tomar ${s.name}`, body: `${s.dosePerIntake} × ${s.servingLabel}`, days: s.days.length < 7 ? s.days : undefined });
   if (r.water) for (let h = 9; h <= 21; h += 2) events.push({ uid: `w-${h}`, time: `${pad(h)}:00`, title: "Toma agua", body: "Regístralo en Bitácora." });
   if (r.meals) ["Desayuno", "Comida", "Cena"].forEach((m, i) => r.mealTimes[i] && events.push({ uid: `m-${i}`, time: r.mealTimes[i], title: `Hora de ${m.toLowerCase()}`, body: "Come a tus horas y regístralo." }));
+  if (r.backup) events.push({ uid: "backup-semanal", time: "10:00", title: "Respaldar Bitácora", body: "Abre Bitácora > Perfil > Respaldo completo y guarda el archivo fuera del teléfono.", days: [0] });
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bitacora//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   for (const e of events) {
     const hm = e.time.replace(":", "");

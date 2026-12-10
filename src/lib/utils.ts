@@ -43,6 +43,18 @@ export const fullDate = (iso: string) => format(parseISO(iso), "EEEE d 'de' MMMM
 export const monthLabel = (iso: string) => format(parseISO(iso), "MMM yyyy", { locale: es });
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * Convierte texto capturado por la persona en número. Acepta punto o coma decimal ("2.4", "2,4", ".5", "2.").
+ * Devuelve null si el texto está vacío o no es un número completo ("2.4.1", "abc", "1e5").
+ */
+export function parseDecimal(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim().replace(/\s+/g, "");
+  if (!s || !/^-?(\d+[.,]?\d*|[.,]\d+)$/.test(s)) return null;
+  const n = Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
 export function download(filename: string, content: string, type: string) {

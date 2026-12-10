@@ -5,6 +5,7 @@ import { useUI } from "@/lib/ui-store";
 import { useStore } from "@/store/store";
 import { MEALS } from "@/store/types";
 import { Sheet } from "./ui";
+import { BackupBanner, RecoveryBanner } from "@/features/shared/Recovery";
 
 export type Route = "resumen" | "nutricion" | "suplementos" | "planificador" | "analisis" | "perfil";
 export const ROUTES: { key: Route; label: string; icon: React.ElementType }[] = [
@@ -59,6 +60,8 @@ export function AppShell({ route, go, children }: { route: Route; go: (r: Route)
       </aside>
 
       {preview && <div className="border-b border-line bg-raised px-4 py-2 text-center text-[12.5px] text-muted">Vista previa. Para usarla a diario, instálala desde tu enlace de GitHub Pages: ahí tus datos se guardan de forma permanente en tu teléfono.</div>}
+      <RecoveryBanner />
+      <BackupBanner />
       {demo && (
         <div className="sticky top-0 z-20 flex items-center justify-center gap-3 border-b border-warn/30 bg-warn/10 px-4 py-2 text-[12.5px] text-warn backdrop-blur">
           <span>Estás viendo <b>datos de demostración</b>.</span>

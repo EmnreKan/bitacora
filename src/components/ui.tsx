@@ -4,7 +4,7 @@ import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { motion } from "framer-motion";
 import { create } from "zustand";
 import { X, Check, AlertTriangle, Info } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseDecimal } from "@/lib/utils";
 
 // ---------- Botones ----------
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
@@ -98,6 +98,35 @@ export function Field({ label, hint, error, children, className }: { label: stri
 }
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => <input ref={ref} className={cn("field", className)} {...p} />);
 Input.displayName = "Input";
+/**
+ * Campo numérico ligado a un valor guardado. Conserva lo que la persona va escribiendo ("2.", "0,") y solo
+ * guarda cuando el texto es un número completo dentro del rango. Acepta punto o coma decimal.
+ * Si al salir del campo el texto no es válido, muestra el error y no cambia el valor guardado.
+ */
+export function NumberInput({ value, onValue, min, max, allowEmpty = true, errorText, className, ...p }:
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & { value: number | null | undefined; onValue: (v: number | undefined) => void; min?: number; max?: number; allowEmpty?: boolean; errorText?: string }) {
+  const show = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+  const [txt, setTxt] = React.useState(show(value)); const [bad, setBad] = React.useState(false);
+  const last = React.useRef(value);
+  React.useEffect(() => { // cambios externos (p. ej. «Restaurar») reemplazan el texto
+    if (value !== last.current) { last.current = value; const n = parseDecimal(txt); if (n !== value) { setTxt(show(value)); setBad(false); } }
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ok = (n: number | null) => n !== null && (min === undefined || n >= min) && (max === undefined || n <= max);
+  const onChange = (raw: string) => {
+    setTxt(raw);
+    if (raw.trim() === "") { setBad(!allowEmpty); if (allowEmpty) { last.current = undefined; onValue(undefined); } return; }
+    const n = parseDecimal(raw);
+    if (ok(n)) { setBad(false); if (n !== value) { last.current = n!; onValue(n!); } }
+  };
+  const onBlur = () => { const n = parseDecimal(txt); setBad(txt.trim() === "" ? !allowEmpty : !ok(n)); };
+  return (
+    <>
+      <input inputMode="decimal" autoComplete="off" className={cn("field", bad && "border-danger focus:border-danger", className)} value={txt} aria-invalid={bad || undefined}
+        onChange={(e) => onChange(e.target.value)} onBlur={onBlur} {...p} />
+      {bad && <span role="alert" className="mt-1 block text-[12px] text-danger">{errorText ?? (min !== undefined && max !== undefined ? `Escribe un número entre ${min} y ${max}.` : "Escribe un número válido.")}</span>}
+    </>
+  );
+}
 export function Select({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select className={cn("field appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...p}>{children}</select>;
 }

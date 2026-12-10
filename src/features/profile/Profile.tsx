@@ -6,8 +6,11 @@ import { MEAL_LABEL } from "@/store/types";
 import { DEFAULT_MICRO_REFS, MICRO_KEYS, NUTRIENT, type NutrientKey } from "@/data/nutrients";
 import { entryNutrients } from "@/store/calc";
 import { buildICS } from "@/lib/ics";
-import { cn, download, fmt, todayISO, toCSV } from "@/lib/utils";
-import { Button, Card, CardHeader, Field, Input, Segmented, Sheet, Switch, toast } from "@/components/ui";
+import { cn, dayLabel, download, fmt, todayISO, toCSV } from "@/lib/utils";
+import { BackupError, parseBackup } from "@/store/schema";
+import { exportBackup, undoImport } from "@/lib/backup";
+import { RescueCopies, StorageStatus } from "@/features/shared/Recovery";
+import { Button, Card, CardHeader, Field, Input, NumberInput, Segmented, Sheet, Switch, toast } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
 
 const TARGET_FIELDS: { k: keyof Targets; label: string; unit: string }[] = [
@@ -37,7 +40,7 @@ export function Profile() {
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-line px-4 py-4 md:px-5">
             <Field label="Nombre (opcional)"><Input value={s.name} onChange={(e) => st.updateSettings({ name: e.target.value.slice(0, 30) })} /></Field>
-            <Field label="Peso meta (kg, opcional)"><Input inputMode="decimal" value={s.goalWeight ?? ""} onChange={(e) => { const v = parseFloat(e.target.value); st.updateSettings({ goalWeight: v > 30 && v < 300 ? v : undefined }); }} /></Field>
+            <Field label="Peso meta (kg, opcional)"><NumberInput value={s.goalWeight} min={30} max={300} onValue={(v) => st.updateSettings({ goalWeight: v })} errorText="Escribe un peso entre 30 y 300 kg." /></Field>
           </div>
         </Card>
 
@@ -67,9 +70,9 @@ export function Profile() {
 
 function TargetsEditor() {
   const st = useStore(); const t = st.settings.targets;
-  const set = (type: DayType, k: keyof Targets, v: string) => {
-    const n = parseFloat(v.replace(",", ".")); const next = { ...t[type], [k]: v.trim() === "" || !(n >= 0) ? undefined : n };
-    st.updateSettings({ targets: { ...t, [type]: next }, targetsDemo: false });
+  const set = (type: DayType, k: keyof Targets, v: number | undefined) => {
+    const cur = useStore.getState().settings.targets; // estado más reciente (varios campos pueden cambiar seguidos)
+    st.updateSettings({ targets: { ...cur, [type]: { ...cur[type], [k]: v } }, targetsDemo: false });
   };
   return (
     <div className="grid gap-4 px-4 pb-4 pt-3 md:grid-cols-2 md:px-5">
@@ -80,7 +83,7 @@ function TargetsEditor() {
             <div className="mb-3 flex items-center justify-between"><p className="font-semibold">{type === "entreno" ? "Día de entrenamiento" : "Día de descanso"}</p>
               {type === "descanso" && <Button size="sm" variant="ghost" onClick={() => st.updateSettings({ targets: { ...t, descanso: { ...t.entreno } } })}>Copiar de entreno</Button>}</div>
             <div className="grid grid-cols-2 gap-3">
-              {TARGET_FIELDS.map((f) => <Field key={f.k} label={`${f.label} (${f.unit})`}><Input inputMode="decimal" value={x[f.k] ?? ""} onChange={(e) => set(type, f.k, e.target.value)} placeholder="—" /></Field>)}
+              {TARGET_FIELDS.map((f) => <Field key={f.k} label={`${f.label} (${f.unit})`}><NumberInput value={x[f.k]} min={0} max={f.k === "water" || f.k === "sodium" ? 20000 : 10000} onValue={(v) => set(type, f.k, v)} placeholder="—" aria-label={`${f.label} (${f.unit}) · ${type === "entreno" ? "entreno" : "descanso"}`} /></Field>)}
             </div>
             {x.kcal && macroK > 0 && <p className={cn("mt-3 text-[12px]", Math.abs(macroK - x.kcal) > x.kcal * 0.08 ? "text-warn" : "text-faint")}>Tus macros suman {fmt(macroK)} kcal (proteína y carbohidratos a 4 kcal/g, grasa a 9 kcal/g){Math.abs(macroK - x.kcal) > x.kcal * 0.08 ? "; no coinciden con las calorías objetivo." : "."}</p>}
           </div>
@@ -97,7 +100,7 @@ function MicroRefs() {
     <Card>
       <CardHeader title="Referencias de vitaminas y minerales" subtitle="Se usan en el detalle del día y en Análisis." action={<Button size="sm" variant="ghost" onClick={() => st.updateSettings({ microRefs: { ...DEFAULT_MICRO_REFS } })}>Restaurar</Button>} />
       <div className="grid grid-cols-2 gap-3 px-4 pb-4 pt-3 md:grid-cols-3 md:px-5">
-        {keys.map((k) => <Field key={k} label={`${NUTRIENT[k].label} (${NUTRIENT[k].unit})`}><Input inputMode="decimal" value={refs[k] ?? ""} onChange={(e) => { const v = parseFloat(e.target.value.replace(",", ".")); st.updateSettings({ microRefs: { ...refs, [k]: v > 0 ? v : undefined } }); }} /></Field>)}
+        {keys.map((k) => <Field key={k} label={`${NUTRIENT[k].label} (${NUTRIENT[k].unit})`}><NumberInput value={refs[k]} min={0.001} max={100000} onValue={(v) => { const cur = useStore.getState().settings.microRefs; st.updateSettings({ microRefs: { ...cur, [k]: v } }); }} errorText="Escribe un número mayor a 0." /></Field>)}
       </div>
     </Card>
   );
@@ -109,7 +112,7 @@ function Reminders() {
     <Card>
       <CardHeader title={<span className="flex items-center gap-2"><BellRing size={17} className="text-brand" />Recordatorios</span>} subtitle="Se agregan al calendario de tu teléfono y te avisan aunque la app esté cerrada." />
       <div className="space-y-1 px-4 pb-4 pt-2 md:px-5">
-        {([["supplements", "Suplementos, a la hora de cada toma"], ["water", "Agua, cada 2 horas de 9:00 a 21:00"], ["meals", "Horas de comida"]] as const).map(([k, l]) => (
+        {([["supplements", "Suplementos, a la hora de cada toma"], ["water", "Agua, cada 2 horas de 9:00 a 21:00"], ["meals", "Horas de comida"], ["backup", "Respaldo semanal (domingo 10:00)"]] as const).map(([k, l]) => (
           <label key={k} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-line/60"><span className="text-[14px]">{l}</span><Switch checked={r[k]} onCheckedChange={(v) => up({ [k]: v })} label={l} /></label>
         ))}
         {r.meals && <div className="grid grid-cols-3 gap-2 pt-3">{["desayuno", "comida", "cena"].map((m, i) => <Field key={m} label={MEAL_LABEL[m as "desayuno"]}><Input type="time" value={r.mealTimes[i] ?? ""} onChange={(e) => up({ mealTimes: r.mealTimes.map((x, j) => (j === i ? e.target.value : x)) })} /></Field>)}</div>}
@@ -124,6 +127,7 @@ function Reminders() {
 
 function DataCard() {
   const st = useStore(); const fileRef = React.useRef<HTMLInputElement>(null); const [reset, setReset] = React.useState(false); const [confirm, setConfirm] = React.useState("");
+  const [importErr, setImportErr] = React.useState<{ msg: string; details: string[] } | null>(null);
   const demo = st.entries.some((e) => e.demo) || st.supplements.some((s) => s.demo);
   const exportCSV = (kind: "diario" | "suplementos" | "peso" | "agua") => {
     let rows: (string | number | null | undefined)[][] = [];
@@ -135,10 +139,15 @@ function DataCard() {
     if (kind === "agua") rows = [["fecha", "hora", "ml"], ...st.water.map((w) => [w.date, w.time, w.ml])];
     download(`bitacora-${kind}-${todayISO()}.csv`, toCSV(rows), "text/csv;charset=utf-8"); toast("CSV descargado.");
   };
-  const exportJSON = () => { const { hydrated, ...rest } = st as unknown as Record<string, unknown>; void hydrated; const data = Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== "function")); download(`bitacora-respaldo-${todayISO()}.json`, JSON.stringify({ app: "bitacora", version: 1, exportedAt: new Date().toISOString(), data }), "application/json"); toast("Respaldo descargado."); };
+  const exportJSON = () => exportBackup();
   const importJSON = async (f: File) => {
-    try { const j = JSON.parse(await f.text()); const d = j?.app === "bitacora" ? j.data : null; if (!d || typeof d !== "object") throw new Error(); const { added } = st.importData(d); toast(`Respaldo cargado: ${added} registros nuevos.`); }
-    catch { toast("Ese archivo no es un respaldo válido de Bitácora.", "warn"); }
+    let parsed;
+    try { parsed = parseBackup(await f.text()); }
+    catch (e) { setImportErr(e instanceof BackupError ? { msg: e.message, details: e.details } : { msg: "No se pudo leer el archivo.", details: [] }); return; }
+    try {
+      const { added } = await st.importData(parsed.data);
+      toast(`Respaldo cargado: ${added} registros nuevos.`, "ok", { label: "Deshacer", run: () => void undoImport() });
+    } catch (e) { setImportErr({ msg: "No se importó nada: " + (e as Error).message, details: [] }); }
   };
   return (
     <Card>
@@ -157,7 +166,14 @@ function DataCard() {
           <div className="flex items-center gap-3"><FlaskConical size={18} className="text-warn" /><div><p className="text-[14px] font-medium">Datos de demostración</p><p className="text-[12px] text-muted">{demo ? "Cargados y marcados como demo." : "12 semanas de ejemplo para probar."}</p></div></div>
           {demo ? <Button variant="danger" size="sm" onClick={() => { st.clearDemo(); toast("Datos de demostración eliminados."); }}>Eliminar</Button> : <Button size="sm" onClick={() => { st.loadDemo(); toast("Datos de demostración cargados.", "info"); }}>Cargar</Button>}
         </div>
+        <p className="mt-3 text-[12px] text-muted">{st.settings.lastBackupAt ? `Último respaldo: ${dayLabel(st.settings.lastBackupAt.slice(0, 10))}.` : "Aún no descargas ningún respaldo."} El respaldo se valida antes de importarlo: si tiene un error, no se carga nada.</p>
+        <StorageStatus />
+        <RescueCopies />
         <Button variant="ghost" className="mt-3 w-full text-danger" onClick={() => { setConfirm(""); setReset(true); }}><Trash2 size={15} />Borrar todos mis datos</Button>
+        <Sheet open={!!importErr} onOpenChange={(o) => !o && setImportErr(null)} title="No se cargó el respaldo" description="Tus datos actuales no cambiaron.">
+          <p className="text-[14px]">{importErr?.msg}</p>
+          {!!importErr?.details.length && <ul className="mt-3 max-h-60 space-y-1 overflow-y-auto rounded-xl border border-line p-3 text-[12.5px] text-muted">{importErr.details.map((d, i) => <li key={i} className="break-words">{d}</li>)}</ul>}
+        </Sheet>
       </div>
       <Sheet open={reset} onOpenChange={setReset} title="Borrar todos los datos" description="Se eliminan comidas, suplementos, peso, agua, plantillas y objetivos de este dispositivo. No se puede deshacer."
         footer={<Button variant="danger" className="w-full" disabled={confirm.trim().toUpperCase() !== "BORRAR"} onClick={() => { st.resetAll(); setReset(false); toast("Datos borrados."); }}>Borrar definitivamente</Button>}>

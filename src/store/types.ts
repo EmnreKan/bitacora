@@ -35,7 +35,10 @@ export interface Supplement {
   startDate: string; expiryDate?: string;
   price?: number; servingsPerContainer?: number; inventory: number; reorderDays: number;
   active: boolean; notes?: string; demo?: boolean; createdAt: number;
+  /** Periodos en pausa [from, to): mientras dure una pausa no hay tomas programadas, pero el historial anterior se conserva. */
+  pauses?: SuppPause[];
 }
+export interface SuppPause { from: string; to?: string }
 export interface SuppLog { id: string; suppId: string; date: string; time: string; servings: number; slot?: string; demo?: boolean }
 export interface Purchase { id: string; suppId: string; date: string; price: number; servings: number; demo?: boolean }
 
@@ -53,8 +56,13 @@ export interface Settings {
   weekPattern: DayType[]; // índice 0 = domingo
   microRefs: Partial<Record<NutrientKey, number>>;
   goalWeight?: number;
-  reminders: { water: boolean; meals: boolean; mealTimes: string[]; supplements: boolean };
+  reminders: { water: boolean; meals: boolean; mealTimes: string[]; supplements: boolean; backup: boolean };
   onboarded: boolean;
+  /** Incluir el día en curso (aún incompleto) en promedios históricos. Por defecto no. */
+  includeToday: boolean;
+  /** Última vez que se descargó un respaldo completo (ISO) y hasta cuándo se pospuso el aviso semanal. */
+  lastBackupAt?: string;
+  backupSnoozeUntil?: string;
 }
 
 export interface DataState {

@@ -6,7 +6,7 @@ import { adherence, convert, costPerDay, costPerServing, dayTotals, daysLeft, sc
 import type { Supplement } from "@/store/types";
 import { NUTRIENT, type NutrientKey } from "@/data/nutrients";
 import { useUI } from "@/lib/ui-store";
-import { capitalize, cn, dayLabel, daysBetween, fmt, money, shiftDate, todayISO } from "@/lib/utils";
+import { capitalize, cn, dayLabel, daysBetween, fmt, money, parseDecimal, shiftDate, todayISO } from "@/lib/utils";
 import { Badge, Bar, Button, Card, CardHeader, EmptyState, Field, Input, Sheet, toast } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
 import { SuppCheckList } from "@/features/shared/QuickSheets";
@@ -95,7 +95,7 @@ function SuppCard({ s, onEdit, onBuy, onHistory, onDelete }: { s: Supplement; on
             <DM.Item className={item} onSelect={onEdit}><Pencil size={16} />Editar</DM.Item>
             <DM.Item className={item} onSelect={onBuy}><PackagePlus size={16} />Registrar compra</DM.Item>
             <DM.Item className={item} onSelect={onHistory}><History size={16} />Historial</DM.Item>
-            <DM.Item className={item} onSelect={() => st.upsertSupplement({ ...s, active: !s.active })}>{s.active ? <Pause size={16} /> : <Play size={16} />}{s.active ? "Pausar" : "Reanudar"}</DM.Item>
+            <DM.Item className={item} onSelect={() => st.setSupplementActive(s.id, !s.active)}>{s.active ? <Pause size={16} /> : <Play size={16} />}{s.active ? "Pausar" : "Reanudar"}</DM.Item>
             <DM.Item className={cn(item, "text-danger")} onSelect={onDelete}><Trash2 size={16} />Eliminar</DM.Item>
           </DM.Content></DM.Portal>
         </DM.Root>
@@ -162,7 +162,7 @@ function ActiveIngredients({ date }: { date: string }) {
 function PurchaseSheet({ s, onClose }: { s: Supplement | null; onClose: () => void }) {
   const st = useStore(); const [price, setPrice] = React.useState(""); const [per, setPer] = React.useState(""); const [date, setDate] = React.useState(todayISO()); const [err, setErr] = React.useState("");
   React.useEffect(() => { if (s) { setPrice(s.price ? String(s.price) : ""); setPer(s.servingsPerContainer ? String(s.servingsPerContainer) : ""); setDate(todayISO()); setErr(""); } }, [s]);
-  const save = () => { const p = parseFloat(price.replace(",", ".")); const n = parseInt(per); if (!(p >= 0) || !(n > 0)) { setErr("Escribe el precio y las porciones del envase."); return; } st.addPurchase({ suppId: s!.id, date, price: p, servings: n }); toast(`Compra registrada: +${n} porciones`); onClose(); };
+  const save = () => { const p = parseDecimal(price) ?? NaN; const n = parseDecimal(per) ?? NaN; if (!(p >= 0) || !(n > 0)) { setErr("Escribe el precio y las porciones del envase."); return; } st.addPurchase({ suppId: s!.id, date, price: p, servings: n }); toast(`Compra registrada: +${n} porciones`); onClose(); };
   return (
     <Sheet open={!!s} onOpenChange={(o) => !o && onClose()} title="Registrar compra" description={s?.name} footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Guardar compra</Button>}>
       <div className="grid grid-cols-3 gap-3">

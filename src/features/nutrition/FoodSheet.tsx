@@ -3,13 +3,13 @@ import { ArrowLeft, Barcode, ChefHat, Loader2, Minus, Plus, ScanLine, Search, St
 import type { Food, FoodState } from "@/data/foods";
 import { CATALOG, RECIPES } from "@/data/recipes";
 import { addNutrients, MICRO_KEYS, NUTRIENT, scaleNutrients, type NutrientKey, type Nutrients } from "@/data/nutrients";
-import { catalogWith, findFood, recentFoodIds, snapshot } from "@/store/calc";
+import { catalogWith, findFood, recentFoodIds, snapshot, snapshotFood } from "@/store/calc";
 import { useStore } from "@/store/store";
 import { MEALS, type MealKey } from "@/store/types";
 import { useUI } from "@/lib/ui-store";
 import { searchFoods } from "@/lib/search";
 import { barcodeOFF, searchOFF } from "@/lib/off";
-import { cn, fmt, nowHM, todayISO, uid } from "@/lib/utils";
+import { cn, fmt, nowHM, parseDecimal, todayISO, uid } from "@/lib/utils";
 import { Badge, Button, Field, Input, Select, Sheet, Switch, toast } from "@/components/ui";
 
 type View = "search" | "amount" | "custom" | "recipe";
@@ -64,7 +64,7 @@ export function FoodSheet() {
   const custom = useStore((s) => s.customFoods); const favorites = useStore((s) => s.favorites);
   const entries = useStore((s) => s.entries); const store = useStore();
   const [view, setView] = React.useState<View>("search");
-  const [food, setFood] = React.useState<Food | null>(null);
+  const [food, setFood] = React.useState<Food | null>(null); const [baseFood, setBaseFood] = React.useState<Food | null>(null);
   const [q, setQ] = React.useState(""); const [tab, setTab] = React.useState<"recientes" | "favoritos" | "mios" | "platillos">("recientes");
   const [meal, setMeal] = React.useState<MealKey>("comida");
   const [off, setOff] = React.useState<{ loading: boolean; error?: string; items: Food[] }>({ loading: false, items: [] });
@@ -74,8 +74,9 @@ export function FoodSheet() {
     if (!st) return;
     setMeal(st.meal); setQ(""); setOff({ loading: false, items: [] }); setShowCode(false);
     if (st.edit) {
-      const base = findFood(st.edit.foodId, custom);
-      setFood(base ?? { id: st.edit.foodId, name: st.edit.food.name, brand: st.edit.food.brand, unit: st.edit.food.unit, per100: st.edit.food.per100, quality: st.edit.food.quality, state: st.edit.food.state, category: "", servings: [{ label: st.edit.servingLabel, g: st.edit.grams / (st.edit.qty || 1) }], source: "propio" });
+      const base = findFood(st.edit.foodId, custom); const e = st.edit;
+      // Se edita con los valores con los que se guardó el registro (snapshot), no con los actuales de la base.
+      setFood(snapshotFood(e, base)); setBaseFood(base ?? null);
       setView("amount");
     } else { setFood(null); setView("search"); }
   }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,7 +147,7 @@ export function FoodSheet() {
       )}
 
       {view === "amount" && food && (
-        <AmountEditor food={food} meal={meal} setMeal={setMeal} st={st} onBack={st.edit ? undefined : () => setView("search")} onDone={close} />
+        <AmountEditor food={food} baseFood={st.edit ? baseFood : null} onUseBase={() => baseFood && setFood({ ...baseFood })} meal={meal} setMeal={setMeal} st={st} onBack={st.edit ? undefined : () => setView("search")} onDone={close} />
       )}
       {view === "custom" && <CustomFoodForm initialName={q} onBack={() => setView("search")} onSaved={(f) => { store.addCustomFood(f); pick(f); }} />}
       {view === "recipe" && <RecipeBuilder all={all} onBack={() => setView("search")} onSaved={(f) => { store.addCustomFood(f); pick(f); toast("Receta guardada en Mis alimentos."); }} />}
@@ -184,7 +185,9 @@ function BarcodeBox({ code, setCode, onSubmit }: { code: string; setCode: (s: st
   );
 }
 
-function AmountEditor({ food, meal, setMeal, st, onBack, onDone }: { food: Food; meal: MealKey; setMeal: (m: MealKey) => void; st: NonNullable<ReturnType<typeof useUI.getState>["food"]>; onBack?: () => void; onDone: () => void }) {
+const samePer100 = (a: Food["per100"], b: Food["per100"]) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+function AmountEditor({ food, baseFood, onUseBase, meal, setMeal, st, onBack, onDone }: { food: Food; baseFood?: Food | null; onUseBase?: () => void; meal: MealKey; setMeal: (m: MealKey) => void; st: NonNullable<ReturnType<typeof useUI.getState>["food"]>; onBack?: () => void; onDone: () => void }) {
   const store = useStore(); const fav = store.favorites.includes(food.id);
   const edit = st.edit;
   const servings = food.servings.length ? food.servings : [{ label: "100 " + food.unit, g: 100 }];
@@ -194,7 +197,7 @@ function AmountEditor({ food, meal, setMeal, st, onBack, onDone }: { food: Food;
   const [grams, setGrams] = React.useState<string>(edit ? String(Math.round(edit.grams)) : String(servings[0].g));
   const [time, setTime] = React.useState(edit?.time ?? nowHM());
   const [planned, setPlanned] = React.useState(edit?.planned ?? st.planned);
-  const q = parseFloat(qty.replace(",", ".")); const gIn = parseFloat(grams.replace(",", "."));
+  const q = parseDecimal(qty) ?? NaN; const gIn = parseDecimal(grams) ?? NaN;
   const g = mode === "unit" ? gIn : servings[mode].g * q;
   const valid = isFinite(g) && g > 0 && g < 5000;
   const n = valid ? scaleNutrients(food.per100, g / 100) : {};
@@ -222,6 +225,12 @@ function AmountEditor({ food, meal, setMeal, st, onBack, onDone }: { food: Food;
         <Button variant="ghost" size="icon" onClick={() => store.toggleFavorite(food.id)} aria-label="Favorito"><Star size={18} className={fav ? "fill-warn text-warn" : ""} /></Button>
       </div>
 
+      {edit && baseFood && !samePer100(baseFood.per100, food.per100) && (
+        <div className="mb-4 rounded-xl border border-line bg-raised p-3 text-[13px]">
+          <p>Este registro conserva los valores con los que se guardó ({fmt(food.per100.kcal)} kcal por 100 {food.unit}). La base actual tiene {fmt(baseFood.per100.kcal)} kcal por 100 {baseFood.unit}.</p>
+          <Button size="sm" variant="ghost" className="mt-1 -ml-2" onClick={onUseBase}>Usar los valores actuales de la base</Button>
+        </div>
+      )}
       <p className="label mb-2">Porción</p>
       <div className="scroll-x mb-3">
         {servings.map((s, i) => <button key={s.label + i} onClick={() => { setMode(i); if (mode === "unit") setQty("1"); }} className={cn("chip shrink-0", mode === i && "border-brand/50 bg-brand/15 text-brand")}>{s.label}</button>)}
@@ -281,7 +290,7 @@ function CustomFoodForm({ initialName, onBack, onSaved }: { initialName: string;
   const [basis, setBasis] = React.useState<"100" | "porcion">("porcion");
   const [servLabel, setServLabel] = React.useState("1 porción"); const [servG, setServG] = React.useState("100");
   const [vals, setVals] = React.useState<Partial<Record<NutrientKey, string>>>({}); const [tried, setTried] = React.useState(false);
-  const p = (s?: string) => { if (s === undefined || s.trim() === "") return undefined; const v = parseFloat(s.replace(",", ".")); return isFinite(v) && v >= 0 ? v : NaN; };
+  const p = (s?: string) => { if (s === undefined || s.trim() === "") return undefined; const v = parseDecimal(s); return v !== null && v >= 0 ? v : NaN; };
   const sg = p(servG);
   const errors: Record<string, string> = {};
   if (!name.trim()) errors.name = "Ponle un nombre.";
@@ -327,15 +336,15 @@ function RecipeBuilder({ all, onBack, onSaved }: { all: Food[]; onBack: () => vo
   const [name, setName] = React.useState(""); const [portions, setPortions] = React.useState("1"); const [q, setQ] = React.useState("");
   const [items, setItems] = React.useState<{ f: Food; g: string }[]>([]); const [tried, setTried] = React.useState(false);
   const res = React.useMemo(() => (q.trim() ? searchFoods(all.filter((f) => f.state !== "platillo"), q, 8) : []), [all, q]);
-  const grams = items.reduce((a, i) => a + (parseFloat(i.g) || 0), 0);
-  const total = items.reduce((acc, i) => addNutrients(acc, i.f.per100, (parseFloat(i.g) || 0) / 100), {} as Nutrients);
-  const np = Math.max(1, Math.round(parseFloat(portions) || 1));
+  const grams = items.reduce((a, i) => a + (parseDecimal(i.g) ?? 0), 0);
+  const total = items.reduce((acc, i) => addNutrients(acc, i.f.per100, (parseDecimal(i.g) ?? 0) / 100), {} as Nutrients);
+  const np = Math.max(1, Math.round(parseDecimal(portions) ?? 1));
   const per = scaleNutrients(total, 1 / np);
   const save = () => {
     setTried(true); if (!name.trim() || !items.length || grams <= 0) return;
     onSaved({ id: "u-" + uid(), name: name.trim(), category: "Mis recetas", state: "platillo", unit: "g", per100: scaleNutrients(total, 100 / grams),
       servings: [{ label: "1 porción", g: Math.round(grams / np) }, { label: "Receta completa", g: Math.round(grams) }], quality: "estimado", source: "propio",
-      ingredients: items.map((i) => ({ foodId: i.f.id, g: parseFloat(i.g) || 0 })) });
+      ingredients: items.map((i) => ({ foodId: i.f.id, g: parseDecimal(i.g) ?? 0 })) });
   };
   return (
     <div className="space-y-4">

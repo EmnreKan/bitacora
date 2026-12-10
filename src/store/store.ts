@@ -1,32 +1,13 @@
 import { create } from "zustand";
-import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
-import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
+import { persist } from "zustand/middleware";
 import type { Food } from "@/data/foods";
-import { DEFAULT_MICRO_REFS } from "@/data/nutrients";
 import { uid, nowHM, todayISO } from "@/lib/utils";
+import { finishHydration, persistStorage, saveRescueCopy, setPendingNotice, writeKey, PREIMPORT_KEY } from "@/lib/storage";
 import type { DataState, DayType, LogEntry, MealKey, Purchase, Settings, Supplement, SuppLog, Template, TemplateItem, WaterEntry, WeightEntry } from "./types";
 import { buildDemo } from "./demo";
+import { DATA_VERSION, STORE_KEY, defaultSettings, emptyData, mergeBackup, migrateData, pickData, repairData, validateData } from "./schema";
 
-const idbStorage: StateStorage = {
-  getItem: async (name) => (await idbGet(name)) ?? null,
-  setItem: async (name, value) => { await idbSet(name, value); },
-  removeItem: async (name) => { await idbDel(name); },
-};
-
-export const defaultSettings = (): Settings => ({
-  name: "",
-  theme: "dark",
-  targets: { entreno: {}, descanso: {} },
-  weekPattern: ["descanso", "entreno", "entreno", "descanso", "entreno", "entreno", "descanso"],
-  microRefs: { ...DEFAULT_MICRO_REFS },
-  reminders: { water: true, meals: true, mealTimes: ["08:30", "14:30", "20:30"], supplements: true },
-  onboarded: false,
-});
-
-export const emptyData = (): DataState => ({
-  entries: [], water: [], weights: [], supplements: [], suppLogs: [], purchases: [], templates: [],
-  customFoods: [], favorites: [], dayTypes: {}, settings: defaultSettings(),
-});
+export { defaultSettings, emptyData };
 
 interface Actions {
   addEntry: (e: Omit<LogEntry, "id" | "createdAt">) => void;
@@ -40,6 +21,7 @@ interface Actions {
   deleteWeight: (id: string) => void;
   upsertSupplement: (s: Supplement) => void;
   deleteSupplement: (id: string) => void;
+  setSupplementActive: (id: string, active: boolean, date?: string) => void;
   logSupplement: (suppId: string, date: string, servings: number, slot?: string) => void;
   deleteSuppLog: (id: string) => void;
   addPurchase: (p: Omit<Purchase, "id">, addInventory?: boolean) => void;
@@ -54,7 +36,10 @@ interface Actions {
   applyTemplate: (id: string, date: string, planned: boolean, meal?: MealKey) => number;
   loadDemo: () => void;
   clearDemo: () => void;
-  importData: (d: Partial<DataState>) => { added: number };
+  /** Importa un respaldo ya validado (parseBackup). Es atómico: o se aplica todo o nada. Guarda antes una copia para deshacer. */
+  importData: (d: Partial<DataState>) => Promise<{ added: number }>;
+  /** Reemplaza todos los datos por un estado completo y válido (deshacer importación, restaurar copia). */
+  replaceData: (d: DataState) => void;
   resetAll: () => void;
 }
 
@@ -90,6 +75,15 @@ export const useStore = create<Store>()(
         supplements: s.supplements.filter((x) => x.id !== id),
         suppLogs: s.suppLogs.filter((l) => l.suppId !== id),
         purchases: s.purchases.filter((p) => p.suppId !== id),
+      })),
+      setSupplementActive: (id, active, date = todayISO()) => set((s) => ({
+        supplements: s.supplements.map((x) => {
+          if (x.id !== id || x.active === active) return x;
+          const pauses = [...(x.pauses ?? [])];
+          if (!active) pauses.push({ from: date });
+          else { const open = pauses.findIndex((p) => !p.to); if (open >= 0) pauses[open] = pauses[open].from >= date ? { ...pauses[open], to: pauses[open].from } : { ...pauses[open], to: date }; }
+          return { ...x, active, pauses: pauses.filter((p) => !p.to || p.to > p.from) };
+        }),
       })),
       logSupplement: (suppId, date, servings, slot) => set((s) => ({
         suppLogs: [...s.suppLogs, { id: uid(), suppId, date, time: nowHM(), servings, slot } as SuppLog],
@@ -137,45 +131,44 @@ export const useStore = create<Store>()(
           settings: needsTargets ? { ...s.settings, targets: demo.targets, targetsDemo: true, onboarded: true } : { ...s.settings, onboarded: true },
         });
       },
-      clearDemo: () => set((s) => ({
-        entries: s.entries.filter((x) => !x.demo), water: s.water.filter((x) => !x.demo), weights: s.weights.filter((x) => !x.demo),
-        supplements: s.supplements.filter((x) => !x.demo), suppLogs: s.suppLogs.filter((x) => !x.demo), purchases: s.purchases.filter((x) => !x.demo), templates: s.templates.filter((x) => !x.demo),
-        settings: s.settings.targetsDemo ? { ...s.settings, targets: { entreno: {}, descanso: {} }, targetsDemo: false } : s.settings,
-      })),
-      importData: (d) => {
-        const s = get(); let added = 0;
-        const merge = <T extends { id: string }>(cur: T[], inc: unknown): T[] => {
-          if (!Array.isArray(inc)) return cur;
-          const ids = new Set(cur.map((x) => x.id));
-          const extra = (inc as T[]).filter((x) => x && typeof x.id === "string" && !ids.has(x.id));
-          added += extra.length; return [...cur, ...extra];
+      clearDemo: () => set((s) => {
+        // Un suplemento demo en el que registraste tomas reales se conserva (ya sin marca demo) para no dejar tomas huérfanas.
+        const realLogs = s.suppLogs.filter((x) => !x.demo);
+        const keepSupp = new Set(s.supplements.filter((x) => x.demo && realLogs.some((l) => l.suppId === x.id)).map((x) => x.id));
+        return {
+          entries: s.entries.filter((x) => !x.demo), water: s.water.filter((x) => !x.demo), weights: s.weights.filter((x) => !x.demo),
+          supplements: s.supplements.filter((x) => !x.demo || keepSupp.has(x.id)).map((x) => (keepSupp.has(x.id) ? { ...x, demo: false } : x)),
+          suppLogs: realLogs, purchases: s.purchases.filter((x) => !x.demo), templates: s.templates.filter((x) => !x.demo),
+          settings: s.settings.targetsDemo ? { ...s.settings, targets: { entreno: {}, descanso: {} }, targetsDemo: false } : s.settings,
         };
-        set({
-          entries: merge(s.entries, d.entries), water: merge(s.water, d.water), weights: merge(s.weights, d.weights),
-          supplements: merge(s.supplements, d.supplements), suppLogs: merge(s.suppLogs, d.suppLogs), purchases: merge(s.purchases, d.purchases),
-          templates: merge(s.templates, d.templates), customFoods: merge(s.customFoods, d.customFoods),
-          favorites: Array.from(new Set([...s.favorites, ...(Array.isArray(d.favorites) ? d.favorites.filter((x) => typeof x === "string") : [])])),
-          dayTypes: { ...(d.dayTypes && typeof d.dayTypes === "object" ? d.dayTypes : {}), ...s.dayTypes },
-          settings: d.settings && typeof d.settings === "object" ? { ...s.settings, ...d.settings, onboarded: true } : s.settings,
-        });
+      }),
+      importData: async (d) => {
+        const cur = pickData(get() as unknown as Record<string, unknown>);
+        const { next, added } = mergeBackup(cur, d);
+        const errs = validateData(next);
+        if (errs.length) throw new Error("La combinación de datos no es válida: " + errs[0]);
+        await writeKey(PREIMPORT_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: cur })); // para «Deshacer»
+        set(next);
         return { added };
       },
+      replaceData: (d) => { const errs = validateData(d); if (errs.length) throw new Error(errs[0]); set(d); },
       resetAll: () => set({ ...emptyData(), settings: { ...defaultSettings(), onboarded: true } }),
     }),
     {
-      name: "bitacora-v1",
-      version: 1,
-      storage: createJSONStorage(() => idbStorage),
-      partialize: (s) => {
-        const { hydrated, ...rest } = s;
-        const data: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(rest)) if (typeof v !== "function") data[k] = v;
-        return data as unknown as Store;
-      },
-      onRehydrateStorage: () => (state) => { useStore.setState({ hydrated: true }); void state; },
+      name: STORE_KEY,
+      version: DATA_VERSION,
+      storage: persistStorage,
+      partialize: (s) => pickData(s as unknown as Record<string, unknown>) as unknown as Store,
+      migrate: (persisted, version) => migrateData(persisted, version) as Store,
+      onRehydrateStorage: () => (_state, error) => { finishHydration(error); useStore.setState({ hydrated: true }); },
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<DataState>;
-        return { ...current, ...p, settings: { ...defaultSettings(), ...(p.settings ?? {}), reminders: { ...defaultSettings().reminders, ...(p.settings?.reminders ?? {}) } } };
+        if (persisted === undefined || persisted === null) return current;
+        const { data, report } = repairData(persisted);
+        if (report.removed || report.issues.length) {
+          // Se guarda una copia intacta antes de usar la versión reparada; los registros apartados viven en esa copia.
+          void saveRescueCopy(report.issues.slice(0, 5).join(" · ")).then((key) => setPendingNotice({ key, issues: report.issues, removed: report.removed }));
+        }
+        return { ...current, ...data };
       },
     },
   ),

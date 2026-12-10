@@ -3,8 +3,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { NUTRIENT, type NutrientKey } from "@/data/nutrients";
 import { useStore } from "@/store/store";
 import type { IngredientUnit, SuppIngredient, Supplement } from "@/store/types";
-import { cn, todayISO, uid } from "@/lib/utils";
-import { Button, Field, Input, Select, Sheet, Switch, toast } from "@/components/ui";
+import { cn, parseDecimal, todayISO, uid } from "@/lib/utils";
+import { Button, Field, Input, NumberInput, Select, Sheet, Switch, toast } from "@/components/ui";
 
 type Tpl = { label: string; s: Partial<Supplement> };
 const TEMPLATES: Tpl[] = [
@@ -30,7 +30,7 @@ export function SupplementForm({ open, onClose, initial }: { open: boolean; onCl
     setTxt({ price: b.price ? String(b.price) : "", per: b.servingsPerContainer ? String(b.servingsPerContainer) : "", inv: initial ? String(b.inventory) : "", dose: String(b.dosePerIntake), total: b.totalPerServing ? String(b.totalPerServing.amount) : "", reorder: String(b.reorderDays) });
   }, [open, initial]);
   const up = (p: Partial<Supplement>) => setS((x) => ({ ...x, ...p }));
-  const num = (v: string) => { if (v.trim() === "") return undefined; const n = parseFloat(v.replace(",", ".")); return isFinite(n) && n >= 0 ? n : NaN; };
+  const num = (v: string) => { if (v.trim() === "") return undefined; const n = parseDecimal(v); return n !== null && n >= 0 ? n : NaN; };
 
   const errors: Record<string, string> = {};
   if (!s.name.trim()) errors.name = "Escribe el nombre comercial.";
@@ -58,7 +58,7 @@ export function SupplementForm({ open, onClose, initial }: { open: boolean; onCl
           ? <div className="flex gap-1"><Select className="w-24 shrink-0 px-2" value={i.key} onChange={(e) => setIng(k, { key: e.target.value as NutrientKey })}>{KEYS.map((x) => <option key={x} value={x}>{x === "custom" ? "Otro" : NUTRIENT[x].label}</option>)}</Select><Input value={i.name} onChange={(e) => setIng(k, { name: e.target.value })} placeholder="Nombre" /></div>
           : <Select value={i.key} onChange={(e) => { const key = e.target.value as NutrientKey | "custom"; setIng(k, { key, name: key === "custom" ? "" : NUTRIENT[key].label, unit: key === "custom" ? i.unit : key === "vitD" ? "UI" : (NUTRIENT[key].unit as IngredientUnit) }); }}>{KEYS.map((x) => <option key={x} value={x}>{x === "custom" ? "Otro (escribir)" : NUTRIENT[x].label}</option>)}</Select>}
       </Field>
-      <Field label={k === 0 ? "Cantidad" : ""}><Input inputMode="decimal" value={String(i.amount)} onChange={(e) => setIng(k, { amount: parseFloat(e.target.value.replace(",", ".")) })} /></Field>
+      <Field label={k === 0 ? "Cantidad" : ""}><NumberInput value={i.amount} min={0} allowEmpty={false} onValue={(v) => setIng(k, { amount: v ?? 0 })} aria-label={`Cantidad de ${i.name || "ingrediente"}`} /></Field>
       <Field label={k === 0 ? "Unidad" : ""}><Select value={i.unit} onChange={(e) => setIng(k, { unit: e.target.value as IngredientUnit })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
       <Button variant="ghost" size="icon" onClick={() => up({ ingredients: s.ingredients.filter((_, j) => j !== k) })} aria-label="Quitar ingrediente"><Trash2 size={15} /></Button>
     </div>
