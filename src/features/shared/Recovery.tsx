@@ -79,9 +79,8 @@ export function RecoveryBanner() {
   const save = async () => { const v = await readKey(n.key); download(`${n.key}.json`, String(v), "application/json"); };
   return (
     <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-[13px] text-ink">
-      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-1">
-        <AlertTriangle size={16} className="shrink-0 text-warn" />
-        <span className="flex-1">Encontramos datos dañados y los reparamos{n.removed ? `: ${n.removed} ${n.removed === 1 ? "registro quedó apartado" : "registros quedaron apartados"}` : ""}. Guardamos una copia intacta.</span>
+      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-4">
+        <p className="flex w-full items-start gap-2 pt-1 sm:w-auto sm:flex-1"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" /><span>Encontramos datos dañados y los reparamos{n.removed ? `: ${n.removed} ${n.removed === 1 ? "registro quedó apartado" : "registros quedaron apartados"}` : ""}. Guardamos una copia intacta.</span></p>
         <button className="min-h-[44px] font-semibold underline underline-offset-2" onClick={() => void save()}>Descargar copia</button>
         <button className="min-h-[44px] font-semibold underline underline-offset-2" onClick={() => setOpen((o) => !o)}>{open ? "Ocultar" : "Detalles"}</button>
         <button className="min-h-[44px] px-2 text-muted" onClick={() => setPendingNotice(null)} aria-label="Cerrar aviso">Cerrar</button>
@@ -98,7 +97,7 @@ export function BackupBanner() {
   return (
     <div role="status" className="border-b border-water/30 bg-water/10 px-4 py-1 text-[13px] text-ink">
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-3">
-        <span className="flex-1 py-2">{st.settings.lastBackupAt ? `Han pasado ${days} días desde tu último respaldo.` : "Aún no tienes un respaldo de tus datos."} Tus datos solo viven en este teléfono.</span>
+        <span className="w-full pt-2 sm:w-auto sm:flex-1 sm:py-2">{st.settings.lastBackupAt ? `Han pasado ${days} días desde tu último respaldo.` : "Aún no tienes un respaldo de tus datos."} Tus datos solo viven en este teléfono.</span>
         <button className="min-h-[44px] font-semibold underline underline-offset-2" onClick={exportBackup}>Descargar respaldo</button>
         <button className="min-h-[44px] px-2 text-muted" onClick={() => st.updateSettings({ backupSnoozeUntil: shiftDate(todayISO(), 7) })}>En una semana</button>
       </div>
