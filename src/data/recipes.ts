@@ -7,7 +7,7 @@ type RecipeDef = [id: string, name: string, category: string, serving: string, i
 const DEFS: RecipeDef[] = [
   ["pechuga-empanizada", "Pechuga empanizada", "Pollo", "1 pieza", [["pechuga-cruda", 150], ["huevo", 15], ["pan-molido", 25], ["aceite", 15]], "milanesa de pollo pollo empanizado"],
   ["tinga", "Tinga de pollo", "Pollo", "1 taza", [["pechuga-cocida", 120], ["jitomate", 60], ["cebolla", 30], ["aceite", 5]], "tinga"],
-  ["caldo-pollo", "Caldo de pollo", "Pollo", "1 plato", [["pierna-piel", 120], ["arroz-cocido", 50], ["zanahoria", 30], ["papa", 40], ["calabacita", 30]], "consome"],
+  ["caldo-pollo", "Caldo de pollo", "Pollo", "1 plato", [["pierna-piel", 120], ["arroz-cocido-sal", 50], ["zanahoria", 30], ["papa", 40], ["calabacita", 30]], "consome"],
   ["huevos-mexicana", "Huevos a la mexicana", "Huevo", "2 huevos", [["huevo", 100], ["jitomate", 40], ["cebolla", 20], ["aceite", 5]]],
   ["huevos-rancheros", "Huevos rancheros", "Huevo", "2 huevos", [["huevo", 100], ["tortilla-maiz", 60], ["salsa-roja", 80], ["aceite", 10]]],
   ["bistec-mexicana", "Bistec a la mexicana", "Carnes", "1 plato", [["res-cocida", 150], ["jitomate", 60], ["cebolla", 30], ["aceite", 8]]],
@@ -26,7 +26,7 @@ const DEFS: RecipeDef[] = [
   ["flautas", "Flautas de pollo", "Platillos", "3 piezas", [["tortilla-maiz", 90], ["pechuga-cocida", 60], ["aceite", 15], ["crema", 20], ["fresco", 15], ["lechuga", 20]], "tacos dorados", 3],
   ["molletes", "Molletes", "Platillos", "2 mitades", [["bolillo", 90], ["refritos", 60], ["manchego", 40], ["jitomate", 20]], "mollete", 2],
   ["burrito", "Burrito de carne", "Platillos", "1 pieza", [["tortilla-harina", 70], ["molida-cocida", 80], ["refritos", 50], ["manchego", 25]], "burritos", 1],
-  ["arroz-rojo", "Arroz rojo", "Platillos", "1 taza", [["arroz-cocido", 150], ["jitomate", 15], ["cebolla", 5], ["aceite", 6]], "arroz a la mexicana"],
+  ["arroz-rojo", "Arroz rojo", "Platillos", "1 taza", [["arroz-cocido-sal", 150], ["jitomate", 15], ["cebolla", 5], ["aceite", 6]], "arroz a la mexicana"],
   ["hotcakes", "Hot cakes con miel", "Platillos", "3 piezas", [["harina-trigo", 60], ["leche-entera", 60], ["huevo", 25], ["azucar", 10], ["aceite", 5], ["miel", 30]], "pancakes", 3],
   ["atun-mexicana", "Atún a la mexicana", "Mar", "1 lata preparada", [["atun-agua", 100], ["jitomate", 40], ["cebolla", 15]]],
   ["coctel-camaron", "Cóctel de camarón", "Mar", "1 vaso", [["camaron", 120], ["catsup", 40], ["aguacate", 20], ["cebolla", 10], ["jitomate", 30]], "campechana"],

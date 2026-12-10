@@ -2,3 +2,6 @@ node_modules
 dist
 *.log
 .DS_Store
+
+# Generado por tsc -b en cada compilación
+*.tsbuildinfo
