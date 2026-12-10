@@ -50,7 +50,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Calorías y macros */}
         <Card className="flex flex-col justify-center p-4 md:p-5">
           <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
@@ -89,7 +89,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
               <Ring value={water} max={tg.water} size={58} stroke={7} color="rgb(var(--water))"><Droplet size={15} className="text-water" /></Ring>
               <div><p className="text-[20px] font-semibold leading-none num">{fmtFixed(water / 1000, 1)}<span className="ml-0.5 text-[12px] text-muted">L</span></p><p className="mt-1 text-[12px] text-muted">{tg.water ? `de ${fmtFixed(tg.water / 1000, 1)} L` : "sin meta"}</p></div>
             </div>
-            <button onClick={(e) => { e.stopPropagation(); st.addWater(date, 250); }} className="mt-3 flex h-9 w-full items-center justify-center gap-1 rounded-lg bg-water/15 text-[13px] font-medium text-water"><Plus size={14} />250 ml</button>
+            <button onClick={(e) => { e.stopPropagation(); st.addWater(date, 250); }} className="mt-3 flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-water/10 text-[13px] font-medium text-water"><Plus size={14} />250 ml</button>
           </Tile>
           <Tile icon={<Pill size={16} className="text-brand" />} label="Suplementos" onClick={() => ui.open("supps")}>
             {sched.length ? <>
@@ -121,7 +121,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Card>
           <CardHeader title="Últimos 7 días" subtitle={`${logged} de 7 días con registro · los días sin registro no cuentan como cero${week.some((d) => d.date === todayISO()) && !st.settings.includeToday ? " · los promedios no incluyen hoy" : ""}`} action={<Button variant="ghost" size="sm" onClick={() => go("analisis")}>Análisis<ArrowRight size={15} /></Button>} />
           <div className="grid grid-cols-2 gap-4 px-4 pt-3 md:px-5">
@@ -171,9 +171,10 @@ function MiniStat({ label, value, sub }: { label: string; value: string; sub?: s
 }
 function Tile({ icon, label, children, onClick }: { icon: React.ReactNode; label: string; children: React.ReactNode; onClick: () => void }) {
   return (
-    <div role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onClick()}
-      className="card cursor-pointer p-3.5 shadow-card transition hover:border-line md:p-4">
-      <p className="mb-2.5 flex items-center gap-1.5 text-[12.5px] font-medium text-muted">{icon}{label}</p>
+    // El mosaico entero responde al toque; para teclado y lectores de pantalla, el título es el botón
+    // (así el botón «+250 ml» no queda anidado dentro de otro botón).
+    <div onClick={onClick} className="card min-w-0 cursor-pointer p-3.5 shadow-card transition hover:border-line md:p-4">
+      <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} className="-mt-2 mb-0.5 flex min-h-[44px] w-full items-center gap-1.5 text-left text-[12.5px] font-medium text-muted">{icon}{label}</button>
       {children}
     </div>
   );

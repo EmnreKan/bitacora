@@ -66,7 +66,7 @@ export function Analytics() {
       </div>
       <p className="mt-2 text-[12px] text-faint">{st.settings.includeToday ? "Los promedios incluyen el día en curso. " : "Los promedios no incluyen hoy porque el día aún no termina. "}Datos reales: {logged.length} días · faltantes: {n - logged.length} · {estShare === null ? "" : `${fmt(estShare * 100)}% de las calorías provienen de valores estimados.`}</p>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ChartCard title="Calorías diarias" subtitle={`Barras: días con registro · línea: promedio móvil de ${win} días`}
           action={<Segmented size="sm" value={win} onChange={setWin} options={[{ value: "7", label: "7" }, { value: "14", label: "14" }, { value: "30", label: "30" }, { value: "90", label: "90" }]} />}
           legend={[{ label: "Calorías", color: C.kcal }, { label: `Promedio ${win} d`, color: C.muted }, { label: "Objetivo", color: C.muted, dashed: true }]}
@@ -196,7 +196,7 @@ function GoalsTable({ from, to, data, avgN, avgTargets }: { from: string; to: st
   return (
     <Card>
       <CardHeader title="Objetivos contra resultados" subtitle="Promedios de los días con registro. Superar un objetivo de vez en cuando es normal." />
-      <div className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
+      <div tabIndex={0} aria-label="Tabla desplazable" className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
         <table className="w-full min-w-[440px] text-[13px]">
           <thead><tr className="text-muted"><th className="py-1.5 text-left font-medium">Métrica</th><th className="text-right font-medium">Promedio</th><th className="text-right font-medium">Objetivo</th><th className="text-right font-medium">Diferencia</th><th className="text-right font-medium">Días en meta</th></tr></thead>
           <tbody>{rows.map((r) => {
@@ -229,7 +229,7 @@ function Heatmap() {
   return (
     <Card className="mt-4">
       <CardHeader title="Consistencia" subtitle={`${logged} días con registro en las últimas ${weeks} semanas · el color indica cuántos objetivos cumpliste`} />
-      <div className="overflow-x-auto px-4 pb-4 pt-3 md:px-5">
+      <div tabIndex={0} aria-label="Tabla desplazable" className="overflow-x-auto px-4 pb-4 pt-3 md:px-5">
         <div className="inline-grid gap-[3px]" style={{ gridTemplateColumns: `22px repeat(${weeks}, 14px)`, gridTemplateRows: `14px repeat(7, 14px)` }}>
           <span />
           {Array.from({ length: weeks }, (_, w) => <span key={w} className="text-[10px] leading-[14px] text-muted">{months.find((m) => m.col === w)?.label ?? ""}</span>)}
@@ -273,7 +273,7 @@ function Comparisons() {
   return (
     <Card className="mt-4">
       <CardHeader title="Comparativas" subtitle="Semana contra semana y mes contra mes" />
-      <div className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
+      <div tabIndex={0} aria-label="Tabla desplazable" className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
         <table className="w-full min-w-[520px] text-[13px]">
           <thead><tr className="text-muted"><th className="py-1.5 text-left font-medium" />{cols.map((c) => <th key={c.label} className="text-right font-medium">{c.label}</th>)}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.label} className="border-t border-line/60"><td className="py-2.5 text-muted">{r.label}</td>{cols.map((c) => <td key={c.label} className="text-right num">{r.get(c.s)}</td>)}</tr>)}</tbody>

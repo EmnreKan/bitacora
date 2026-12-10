@@ -49,7 +49,7 @@ export function Planner() {
         })}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Card>
           <CardHeader title={capitalize(fullDate(sel))} subtitle={`${plannedSel.length} alimento(s) planificados`}
             action={<Button size="sm" onClick={() => setApplyOpen(true)} disabled={!st.templates.length}><LayoutTemplate size={15} />Aplicar plantilla</Button>} />
@@ -59,7 +59,7 @@ export function Planner() {
               const items = plannedSel.filter((e) => e.meal === m.key);
               return (
                 <div key={m.key} className="border-b border-line/60 py-2 last:border-0">
-                  <div className="flex items-center justify-between"><p className="text-[13.5px] font-medium">{m.label}</p><Button size="sm" variant="ghost" onClick={() => ui.openFood({ date: sel, meal: m.key, planned: true })} aria-label={`Planificar ${m.label}`}><Plus size={15} /></Button></div>
+                  <div className="flex items-center justify-between"><p className="text-[13.5px] font-medium">{m.label}</p><Button size="icon" variant="ghost" onClick={() => ui.openFood({ date: sel, meal: m.key, planned: true })} aria-label={`Planificar ${m.label}`}><Plus size={15} /></Button></div>
                   {items.map((e) => (
                     <div key={e.id} className="flex items-center gap-2 py-1">
                       <button onClick={() => ui.openFood({ date: sel, meal: e.meal, planned: true, edit: e })} className="min-w-0 flex-1 text-left">
@@ -79,7 +79,7 @@ export function Planner() {
         <div className="space-y-4">
           <Card>
             <CardHeader title="Plan contra real" subtitle={sel > t ? "Día futuro: aún no hay consumo real." : "Lo consumido incluye suplementos."} />
-            <div className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
+            <div tabIndex={0} aria-label="Tabla desplazable" className="overflow-x-auto px-4 pb-4 pt-2 md:px-5">
               <table className="w-full text-[13px]">
                 <thead><tr className="text-muted"><th className="py-1.5 text-left font-medium" /><th className="text-right font-medium">Objetivo</th><th className="text-right font-medium">Plan</th><th className="text-right font-medium">Real</th></tr></thead>
                 <tbody>{([["kcal", "Calorías", "kcal"], ["protein", "Proteína", "g"], ["fat", "Grasa", "g"], ["carbs", "Carbohidratos", "g"], ["fiber", "Fibra", "g"]] as const).map(([k, l, u]) => (

@@ -99,7 +99,7 @@ export function SupplementForm({ open, onClose, initial }: { open: boolean; onCl
       </div>
       {tried && errors.times && <p className="mt-1 text-[12px] text-danger">{errors.times}</p>}
       <p className="label mb-1.5 mt-3">Frecuencia</p>
-      <div className="flex gap-1.5">{DAYS.map((d, i) => <button key={i} onClick={() => up({ days: s.days.includes(i) ? s.days.filter((x) => x !== i) : [...s.days, i].sort() })} aria-pressed={s.days.includes(i)} className={cn("h-10 w-10 rounded-xl border text-[13px] font-semibold", s.days.includes(i) ? "border-brand bg-brand/15 text-brand" : "border-line text-muted")}>{d}</button>)}</div>
+      <div className="grid max-w-[340px] grid-cols-7 gap-0.5">{DAYS.map((d, i) => <button key={i} onClick={() => up({ days: s.days.includes(i) ? s.days.filter((x) => x !== i) : [...s.days, i].sort() })} aria-pressed={s.days.includes(i)} className={cn("h-11 min-w-[44px] rounded-xl border text-[13px] font-semibold", s.days.includes(i) ? "border-brand bg-brand/15 text-brand" : "border-line text-muted")}>{d}</button>)}</div>
       {tried && errors.days && <p className="mt-1 text-[12px] text-danger">{errors.days}</p>}
 
       <h4 className="mb-2 mt-6 text-[14px] font-semibold">Inventario y costo</h4>

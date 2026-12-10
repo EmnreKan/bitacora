@@ -30,7 +30,7 @@ export function ChartCard({ title, subtitle, legend, table, children, className,
   return (
     <Card className={cn("overflow-hidden", className)}>
       <CardHeader title={title} subtitle={subtitle} action={<div className="flex items-center gap-1">{action}{table && (
-        <button onClick={() => setShowTable((s) => !s)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink" aria-label={showTable ? "Ver gráfica" : "Ver tabla"} title={showTable ? "Ver gráfica" : "Ver tabla"}>
+        <button onClick={() => setShowTable((s) => !s)} className="grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink" aria-label={showTable ? "Ver gráfica" : "Ver tabla"} title={showTable ? "Ver gráfica" : "Ver tabla"}>
           {showTable ? <BarChart2 size={16} /> : <Table2 size={16} />}
         </button>)}</div>} />
       {legend && legend.length > 1 && !showTable && (

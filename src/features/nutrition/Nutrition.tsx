@@ -85,7 +85,7 @@ function EntryRow({ e, onOpen, onEat }: { e: LogEntry; onOpen: () => void; onEat
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[14px] font-semibold num">{fmt(n.kcal)} <span className="text-[11px] font-normal text-muted">kcal</span></p>
-          <p className="text-[11.5px] text-muted num"><span className="text-protein">{fmt(n.protein)}</span> · <span className="text-fat">{fmt(n.fat)}</span> · <span className="text-carbs">{fmt(n.carbs)}</span> g</p>
+          <p className="text-[11.5px] text-muted num">P {fmt(n.protein)} · G {fmt(n.fat)} · C {fmt(n.carbs)} g</p>
         </div>
       </button>
       {e.planned && <Button size="icon" variant="ghost" onClick={onEat} aria-label="Marcar como consumido"><Check size={17} /></Button>}

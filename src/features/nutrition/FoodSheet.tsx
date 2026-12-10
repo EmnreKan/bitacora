@@ -35,7 +35,7 @@ function FoodRow({ f, onPick, fav, onFav }: { f: Food; onPick: () => void; fav: 
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[14px] font-semibold num">{fmt(n.kcal)} <span className="text-[11px] font-medium text-muted">kcal</span></p>
-          <p className="text-[11.5px] text-muted num"><span className="text-protein">P {fmt(n.protein)}</span> · <span className="text-fat">G {fmt(n.fat)}</span> · <span className="text-carbs">C {fmt(n.carbs)}</span></p>
+          <p className="text-[11.5px] text-muted num">P {fmt(n.protein)} · G {fmt(n.fat)} · C {fmt(n.carbs)}</p>
         </div>
       </button>
       <button onClick={onFav} aria-label={fav ? "Quitar de favoritos" : "Agregar a favoritos"} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-faint hover:text-warn">
@@ -51,7 +51,7 @@ export function NutrientGrid({ n, compact }: { n: Nutrients; compact?: boolean }
     <div className={cn("grid grid-cols-4 gap-2", compact && "gap-1")}>
       {main.map(({ k, c }) => (
         <div key={k} className="rounded-xl border border-line bg-raised px-2.5 py-2">
-          <p className={cn("truncate text-[11.5px] font-medium", c)}>{k === "carbs" ? "Carbos" : NUTRIENT[k].label}</p>
+          <p className="flex items-center gap-1 truncate text-[11.5px] font-medium text-muted"><span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full bg-current", c)} />{k === "carbs" ? "Carbos" : NUTRIENT[k].label}</p>
           <p className="text-[16px] font-semibold num">{fmt(n[k], 1)}<span className="ml-0.5 text-[11px] text-muted">g</span></p>
         </div>
       ))}

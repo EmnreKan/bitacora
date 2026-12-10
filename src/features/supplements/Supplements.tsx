@@ -41,7 +41,7 @@ export function Supplements() {
               {!a.text.includes("caduc") && <Button size="sm" variant="ghost" className="text-current" onClick={() => setBuy(a.s)}>Registrar compra</Button>}
             </div>))}</div>}
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr]">
             <Card>
               <CardHeader title={date === t ? "Tomas de hoy" : `Tomas · ${dayLabel(date)}`} subtitle={adh.pct === null ? undefined : `Cumplimiento de 30 días: ${fmt(adh.pct * 100)}%`} />
               <div className="px-4 pb-3 md:px-5"><SuppCheckList date={date} compact /></div>
@@ -56,7 +56,7 @@ export function Supplements() {
           </div>
 
           <h2 className="mb-3 mt-7 text-[17px] font-semibold tracking-tight">Mis suplementos</h2>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {list.map((s) => <SuppCard key={s.id} s={s} onEdit={() => setForm({ open: true, s })} onBuy={() => setBuy(s)} onHistory={() => setHist(s)} onDelete={() => setConfirmDel(s)} />)}
           </div>
         </>

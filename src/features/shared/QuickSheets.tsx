@@ -3,16 +3,22 @@ import { Check, ChevronLeft, ChevronRight, Droplet, Trash2 } from "lucide-react"
 import { useStore } from "@/store/store";
 import { latestWeight, suppSchedule, targetsFor, waterOn } from "@/store/calc";
 import { useUI } from "@/lib/ui-store";
-import { cn, dayLabel, fmt, parseDecimal, shiftDate, todayISO, weekStart, capitalize } from "@/lib/utils";
+import { cn, dayLabel, fmt, monthLabel, parseDecimal, shiftDate, todayISO, weekStart, capitalize } from "@/lib/utils";
 import { Bar, Button, Field, Input, Sheet, toast } from "@/components/ui";
 
 export function DateStrip({ date, onChange, allowFuture = true }: { date: string; onChange: (d: string) => void; allowFuture?: boolean }) {
   const start = weekStart(date); const days = Array.from({ length: 7 }, (_, i) => shiftDate(start, i)); const t = todayISO();
   const L = ["L", "M", "M", "J", "V", "S", "D"];
   return (
-    <div className="flex items-center gap-1">
-      <Button variant="ghost" size="icon" onClick={() => onChange(shiftDate(date, -7))} aria-label="Semana anterior"><ChevronLeft size={18} /></Button>
-      <div className="grid flex-1 grid-cols-7 gap-1">
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="label pl-1">{capitalize(monthLabel(start))}</span>
+        <div className="flex">
+          <Button variant="ghost" size="icon" onClick={() => onChange(shiftDate(date, -7))} aria-label="Semana anterior"><ChevronLeft size={18} /></Button>
+          <Button variant="ghost" size="icon" onClick={() => onChange(shiftDate(date, 7))} aria-label="Semana siguiente" disabled={!allowFuture && shiftDate(start, 7) > t}><ChevronRight size={18} /></Button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7">
         {days.map((d, i) => {
           const dis = !allowFuture && d > t;
           return (
@@ -23,7 +29,6 @@ export function DateStrip({ date, onChange, allowFuture = true }: { date: string
           );
         })}
       </div>
-      <Button variant="ghost" size="icon" onClick={() => onChange(shiftDate(date, 7))} aria-label="Semana siguiente" disabled={!allowFuture && shiftDate(start, 7) > t}><ChevronRight size={18} /></Button>
     </div>
   );
 }
@@ -83,7 +88,7 @@ export function SuppCheckList({ date, compact }: { date: string; compact?: boole
           <div key={r.supp.id + r.slot} className="flex items-center gap-3 py-2.5">
             <button onClick={() => { if (done) r.logIds.forEach((id) => st.deleteSuppLog(id)); else { st.logSupplement(r.supp.id, date, r.dose - r.taken, r.slot); toast(`${r.supp.name}: tomado`); } }}
               aria-pressed={done} aria-label={done ? `Desmarcar ${r.supp.name}` : `Marcar ${r.supp.name} como tomado`}
-              className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 transition", done ? "border-brand bg-brand text-brand-ink" : "border-line text-transparent hover:border-brand/60")}>
+              className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition", done ? "border-brand bg-brand text-brand-ink" : "border-line text-transparent hover:border-brand/60")}>
               <Check size={17} strokeWidth={3} className={done ? "pop" : ""} />
             </button>
             <div className="min-w-0 flex-1">

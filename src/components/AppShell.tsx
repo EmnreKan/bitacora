@@ -48,7 +48,7 @@ export function AppShell({ route, go, children }: { route: Route; go: (r: Route)
         <nav className="flex flex-col gap-0.5" aria-label="Módulos">
           {ROUTES.map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => go(key)} aria-current={route === key ? "page" : undefined}
-              className={cn("flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition", route === key ? "bg-raised text-ink ring-1 ring-line" : "text-muted hover:bg-raised/60 hover:text-ink")}>
+              className={cn("flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition", route === key ? "bg-raised text-ink ring-1 ring-line" : "text-muted hover:bg-raised/60 hover:text-ink")}>
               <Icon size={18} strokeWidth={1.9} className={route === key ? "text-brand" : ""} />{label}
             </button>
           ))}
@@ -63,9 +63,9 @@ export function AppShell({ route, go, children }: { route: Route; go: (r: Route)
       <RecoveryBanner />
       <BackupBanner />
       {demo && (
-        <div className="sticky top-0 z-20 flex items-center justify-center gap-3 border-b border-warn/30 bg-warn/10 px-4 py-2 text-[12.5px] text-warn backdrop-blur">
+        <div className="sticky top-0 z-20 flex items-center justify-center gap-3 border-b border-warn/30 bg-warn/10 px-4 text-[12.5px] text-warn backdrop-blur">
           <span>Estás viendo <b>datos de demostración</b>.</span>
-          <button className="font-semibold underline underline-offset-2" onClick={() => clearDemo()}>Eliminarlos</button>
+          <button className="min-h-[44px] font-semibold underline underline-offset-2" onClick={() => clearDemo()}>Eliminarlos</button>
         </div>
       )}
 

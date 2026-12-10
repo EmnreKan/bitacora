@@ -18,13 +18,13 @@ const BTN: Record<BtnVariant, string> = {
 export const Button = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: "sm" | "md" | "lg" | "icon" }>(
   ({ className, variant = "secondary", size = "md", ...p }, ref) => (
     <button ref={ref} className={cn("inline-flex select-none items-center justify-center gap-2 rounded-xl font-medium transition disabled:pointer-events-none disabled:opacity-40",
-      size === "sm" && "h-9 px-3 text-[13px]", size === "md" && "h-11 px-4 text-[14px]", size === "lg" && "h-12 px-5 text-[15px]", size === "icon" && "h-10 w-10",
+      size === "sm" && "h-11 px-3 text-[13px]", size === "md" && "h-11 px-4 text-[14px]", size === "lg" && "h-12 px-5 text-[15px]", size === "icon" && "h-11 w-11 shrink-0",
       BTN[variant], className)} {...p} />
   ));
 Button.displayName = "Button";
 
 export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("card shadow-card", className)} {...p}>{children}</div>;
+  return <div className={cn("card min-w-0 shadow-card", className)} {...p}>{children}</div>;
 }
 export function CardHeader({ title, subtitle, action, className }: { title: React.ReactNode; subtitle?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
@@ -36,7 +36,7 @@ export function CardHeader({ title, subtitle, action, className }: { title: Reac
 }
 
 export function Badge({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: "neutral" | "brand" | "warn" | "danger" | "info"; className?: string }) {
-  const t = { neutral: "bg-raised text-muted border-line", brand: "bg-brand/15 text-brand border-brand/25", warn: "bg-warn/15 text-warn border-warn/30", danger: "bg-danger/15 text-danger border-danger/30", info: "bg-water/15 text-water border-water/30" }[tone];
+  const t = { neutral: "bg-raised text-muted border-line", brand: "bg-brand/10 text-brand border-brand/25", warn: "bg-warn/10 text-warn border-warn/30", danger: "bg-danger/10 text-danger border-danger/30", info: "bg-water/10 text-water border-water/30" }[tone];
   return <span className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-[11.5px] font-medium", t, className)}>{children}</span>;
 }
 
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
     <div role="radiogroup" className={cn("inline-flex rounded-xl border border-line bg-raised p-0.5", className)}>
       {options.map((o) => (
         <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
-          className={cn("relative rounded-[10px] px-3 font-medium transition", size === "sm" ? "h-8 text-[12.5px]" : "h-9 text-[13px]", o.value === value ? "text-ink" : "text-muted hover:text-ink")}>
+          className={cn("relative min-w-[44px] rounded-[10px] px-3 font-medium transition", size === "sm" ? "h-11 text-[12.5px]" : "h-11 text-[13px]", o.value === value ? "text-ink" : "text-muted hover:text-ink")}>
           {o.value === value && <motion.span layoutId={"seg-" + options.map((x) => x.value).join("")} className="absolute inset-0 rounded-[10px] bg-surface shadow-sm ring-1 ring-line" transition={{ type: "spring", bounce: 0.15, duration: 0.35 }} />}
           <span className="relative">{o.label}</span>
         </button>
@@ -81,8 +81,11 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
 export function Switch({ checked, onCheckedChange, label, id }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; id?: string }) {
   return (
     <SwitchPrimitive.Root id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange}
-      className="relative h-6 w-10 shrink-0 rounded-full bg-line transition data-[state=checked]:bg-brand">
-      <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition data-[state=checked]:translate-x-[18px]" />
+      className="group grid h-11 w-12 shrink-0 place-items-center rounded-full">
+      {/* El área táctil es de 44 × 48 px; el interruptor visible conserva su tamaño. */}
+      <span className="relative flex h-6 w-10 items-center rounded-full bg-line transition group-data-[state=checked]:bg-brand">
+        <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition data-[state=checked]:translate-x-[18px]" />
+      </span>
     </SwitchPrimitive.Root>
   );
 }
@@ -185,7 +188,7 @@ export function Toaster() {
             {t.tone === "ok" ? <Check size={14} /> : t.tone === "warn" ? <AlertTriangle size={14} /> : <Info size={14} />}
           </span>
           <span className="text-ink">{t.text}</span>
-          {t.action && <button className="ml-1 font-semibold text-brand" onClick={() => { t.action!.run(); drop(t.id); }}>{t.action.label}</button>}
+          {t.action && <button className="ml-1 min-h-[44px] px-1 font-semibold text-brand" onClick={() => { t.action!.run(); drop(t.id); }}>{t.action.label}</button>}
         </motion.div>
       ))}
     </div>

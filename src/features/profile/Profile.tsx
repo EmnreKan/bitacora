@@ -23,7 +23,7 @@ export function Profile() {
   return (
     <div>
       <PageTitle title="Perfil" subtitle="Objetivos, referencias, recordatorios y tus datos." />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="lg:col-span-2">
           <CardHeader title={<span className="flex items-center gap-2"><Target size={17} className="text-brand" />Objetivos diarios</span>} subtitle="Captura los de tu plan. La app no calcula ni recomienda calorías por ti." />
           <TargetsEditor />
@@ -35,7 +35,7 @@ export function Profile() {
             {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((d, i) => {
               const on = s.weekPattern[i] === "entreno";
               return <button key={i} aria-pressed={on} onClick={() => st.updateSettings({ weekPattern: s.weekPattern.map((x, j) => (j === i ? (on ? "descanso" : "entreno") : x)) as DayType[] })}
-                className={cn("h-11 min-w-[52px] rounded-xl border px-2 text-[13px] font-medium", on ? "border-brand bg-brand/15 text-brand" : "border-line text-muted")}>{d}</button>;
+                className={cn("h-11 min-w-[52px] rounded-xl border px-2 text-[13px] font-medium", on ? "border-brand bg-brand/10 text-brand" : "border-line text-muted")}>{d}</button>;
             })}
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-line px-4 py-4 md:px-5">
