@@ -33,7 +33,7 @@ npm run preview   # sirve dist/ en http://localhost:4173 para probar el build
 
 1. Sube el repositorio a GitHub en la rama `main`.
 2. En **Settings → Pages → Build and deployment**, elige **GitHub Actions**.
-3. El flujo `.github/workflows/deploy.yml` compila y publica en cada push a `main`. La app queda en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
+3. El flujo `.github/workflows/deploy.yml` compila y publica en cada push a `main`. La app queda en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/` (para este repositorio: `https://emnrekan.github.io/bitacora/`).
 
 **Opción B, manual:** sube el contenido de `dist/` a un repositorio y en **Settings → Pages** elige la rama y la carpeta raíz.
 

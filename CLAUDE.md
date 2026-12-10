@@ -168,7 +168,7 @@ DataState
 
 En orden sugerido:
 
-1. **Sincronizar con GitHub y desplegar.** El repositorio está listo en local, en la rama `main`; falta configurar el remoto (ver sección 9).
+1. **Verificar el despliegue en GitHub Pages** (ver sección 9) y probar la app instalada en un teléfono real, incluido Open Food Facts.
 2. **Administrar alimentos propios y recetas:** hoy se crean, pero no hay pantalla para editarlos o borrarlos. La acción `deleteCustomFood` existe y le falta interfaz.
 3. **Editar plantillas** (hoy solo se crean y se borran) y guardar plantillas de un día completo desde el Planificador.
 4. **Migraciones de persistencia:** si cambia la forma de `DataState`, sube `version` en `persist` y agrega `migrate`.
@@ -215,11 +215,5 @@ En orden sugerido:
 ### Estado del repositorio
 
 - Rama: **`main`** (única). Todo el código está en el commit más reciente de `main`.
-- Remoto: **todavía no configurado.** En esta sesión GitHub no estaba conectado, así que el repositorio quedó en local y se entregó como zip con su historial de git (`.git`). Para publicarlo:
-
-```bash
-git remote add origin https://github.com/USUARIO/REPO.git
-git push -u origin main
-```
-
-Después, en **Settings → Pages**, elige **GitHub Actions**.
+- Remoto: `origin` → **https://github.com/EmnreKan/bitacora** (público).
+- Despliegue: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (requiere **Settings → Pages → Source: GitHub Actions**). URL esperada: `https://emnrekan.github.io/bitacora/`.
