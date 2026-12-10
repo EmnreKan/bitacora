@@ -36,8 +36,8 @@ export function Supplements() {
       ) : (
         <>
           {alerts.length > 0 && <div className="mb-4 space-y-2">{alerts.map((a, i) => (
-            <div key={i} className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3 text-[13.5px]", a.tone === "danger" ? "border-danger/30 bg-danger/10 text-danger" : "border-warn/30 bg-warn/10 text-warn")}>
-              {a.text.includes("caduc") ? <CalendarX size={17} /> : <AlertTriangle size={17} />}<span className="flex-1">{a.text}</span>
+            <div key={i} className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3 text-[13.5px]", a.tone === "danger" ? "border-danger/40 bg-danger/10 text-ink" : "border-warm/50 bg-warm/15 text-ink")}>
+              {a.text.includes("caduc") ? <CalendarX size={17} className={a.tone === "danger" ? "text-danger" : "text-warn"} /> : <AlertTriangle size={17} className={a.tone === "danger" ? "text-danger" : "text-warn"} />}<span className="flex-1">{a.text}</span>
               {!a.text.includes("caduc") && <Button size="sm" variant="ghost" className="text-current" onClick={() => setBuy(a.s)}>Registrar compra</Button>}
             </div>))}</div>}
 
@@ -119,14 +119,14 @@ function SuppCard({ s, onEdit, onBuy, onHistory, onDelete }: { s: Supplement; on
 
       <div className="mt-4">
         <div className="mb-1 flex justify-between text-[12.5px]"><span className="text-muted">Inventario: <b className="text-ink num">{fmt(s.inventory)}</b> porciones</span><span className={cn("num", dl !== null && dl <= s.reorderDays ? "text-warn" : "text-muted")}>{dl === null ? "—" : `~${fmt(Math.floor(dl))} días`}</span></div>
-        <Bar value={dl ?? 0} max={containerDays ?? dl ?? 1} color={dl !== null && dl <= s.reorderDays ? "rgb(var(--warn))" : "rgb(var(--brand))"} />
+        <Bar value={dl ?? 0} max={containerDays ?? dl ?? 1} color={dl !== null && dl <= s.reorderDays ? "rgb(var(--warn))" : "rgb(var(--primary))"} />
         {s.expiryDate && <p className="mt-1.5 text-[12px] text-faint">Caduca: {dayLabel(s.expiryDate, "tiny")} {s.expiryDate.slice(0, 4)}</p>}
       </div>
 
       <div className="mt-4">
         <p className="mb-1.5 text-[12px] text-muted">Últimos 14 días</p>
         <div className="flex gap-1">{last14.map((x) => <span key={x.d} title={`${dayLabel(x.d, "tiny")}: ${x.v === null ? "no programado" : fmt(x.v * 100) + "%"}`}
-          className={cn("h-5 flex-1 rounded-[4px]", x.v === null && "hatch")} style={x.v === null ? undefined : { background: x.v > 0 ? `rgb(var(--brand) / ${0.25 + x.v * 0.75})` : "rgb(var(--line))" }} />)}</div>
+          className={cn("h-5 flex-1 rounded-[4px]", x.v === null && "hatch")} style={x.v === null ? undefined : { background: x.v > 0 ? `rgb(var(--primary) / ${0.25 + x.v * 0.75})` : "rgb(var(--line))" }} />)}</div>
       </div>
       {s.notes && <p className="mt-3 text-[12.5px] text-muted">{s.notes}</p>}
     </Card>

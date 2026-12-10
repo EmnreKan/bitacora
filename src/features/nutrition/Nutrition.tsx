@@ -154,7 +154,7 @@ function DayDetails({ date }: { date: string }) {
           return (
             <div key={k}>
               <div className="mb-1 flex justify-between text-[13px]"><span className="text-muted">{NUTRIENT[k].label}{k === "sodium" ? " (límite)" : ""}</span>
-                <span className="num">{v === undefined ? <span className="text-faint">sin dato</span> : <>{fmt(v, NUTRIENT[k].decimals)} {NUTRIENT[k].unit}</>}{ref ? <span className="text-faint"> / {fmt(ref, 1)}</span> : null}{fromSupp ? <span className="ml-1 text-[11.5px] text-brand">(+supl.)</span> : null}</span></div>
+                <span className="num">{v === undefined ? <span className="text-faint">sin dato</span> : <>{fmt(v, NUTRIENT[k].decimals)} {NUTRIENT[k].unit}</>}{ref ? <span className="text-faint"> / {fmt(ref, 1)}</span> : null}{fromSupp ? <span className="ml-1 text-[11.5px] text-primary-ink">(+supl.)</span> : null}</span></div>
               <Bar value={v ?? 0} max={ref} color="rgb(var(--micro))" height={5} />
             </div>
           );

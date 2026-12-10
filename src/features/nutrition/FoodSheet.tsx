@@ -110,7 +110,7 @@ export function FoodSheet() {
     <Sheet open onOpenChange={(o) => !o && close()} title={title} description={view === "search" ? "Busca, elige la porción y listo." : undefined} wide={view === "recipe"}>
       {view === "search" && (
         <div>
-          <div className="scroll-x -mx-1 mb-3 px-1">{MEALS.map((m) => <button key={m.key} onClick={() => setMeal(m.key)} className={cn("chip shrink-0", meal === m.key && "border-brand/50 bg-brand/15 text-brand")}>{m.label}</button>)}</div>
+          <div className="scroll-x -mx-1 mb-3 px-1">{MEALS.map((m) => <button key={m.key} onClick={() => setMeal(m.key)} className={cn("chip shrink-0", meal === m.key && "border-primary/50 bg-primary/15 text-primary-ink")}>{m.label}</button>)}</div>
           <div className="relative">
             <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <Input value={q} onChange={(e) => { setQ(e.target.value); setOff({ loading: false, items: [] }); }} placeholder="Busca: enmoladas, pechuga cruda, avena…" className="h-12 pl-10 text-[16px]" aria-label="Buscar alimento" />
@@ -233,8 +233,8 @@ function AmountEditor({ food, baseFood, onUseBase, meal, setMeal, st, onBack, on
       )}
       <p className="label mb-2">Porción</p>
       <div className="scroll-x mb-3">
-        {servings.map((s, i) => <button key={s.label + i} onClick={() => { setMode(i); if (mode === "unit") setQty("1"); }} className={cn("chip shrink-0", mode === i && "border-brand/50 bg-brand/15 text-brand")}>{s.label}</button>)}
-        <button onClick={() => { setMode("unit"); setGrams(String(Math.round(isFinite(g) ? g : 100))); }} className={cn("chip shrink-0", mode === "unit" && "border-brand/50 bg-brand/15 text-brand")}>En {food.unit === "ml" ? "mililitros" : "gramos"}</button>
+        {servings.map((s, i) => <button key={s.label + i} onClick={() => { setMode(i); if (mode === "unit") setQty("1"); }} className={cn("chip shrink-0", mode === i && "border-primary/50 bg-primary/15 text-primary-ink")}>{s.label}</button>)}
+        <button onClick={() => { setMode("unit"); setGrams(String(Math.round(isFinite(g) ? g : 100))); }} className={cn("chip shrink-0", mode === "unit" && "border-primary/50 bg-primary/15 text-primary-ink")}>En {food.unit === "ml" ? "mililitros" : "gramos"}</button>
       </div>
       {mode === "unit" ? (
         <Field label={`Cantidad (${food.unit})`} error={!valid ? "Escribe una cantidad mayor a 0." : undefined}><Input inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} /></Field>
@@ -358,7 +358,7 @@ function RecipeBuilder({ all, onBack, onSaved }: { all: Food[]; onBack: () => vo
         <div className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Agrega ingredientes: tortilla, frijol cocido…" className="pl-9" /></div>
         {res.length > 0 && <div className="mt-1 rounded-xl border border-line bg-raised">{res.map((f) => (
           <button key={f.id} onClick={() => { setItems((x) => [...x, { f, g: String(f.servings[0]?.g ?? 100) }]); setQ(""); }} className="flex w-full items-center justify-between gap-2 border-b border-line/60 px-3 py-2.5 text-left text-[14px] last:border-0">
-            <span className="flex items-center gap-1.5">{f.name}<StateBadge food={f} /></span><Plus size={16} className="text-brand" /></button>))}</div>}
+            <span className="flex items-center gap-1.5">{f.name}<StateBadge food={f} /></span><Plus size={16} className="text-primary-ink" /></button>))}</div>}
         {tried && !items.length && <p className="mt-1 text-[12px] text-danger">Agrega al menos un ingrediente.</p>}
         <div className="mt-2 space-y-2">{items.map((i, k) => (
           <div key={k} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2">

@@ -1,22 +1,25 @@
 /** @type {import('tailwindcss').Config} */
+// Los colores salen de src/design/tokens.css (canales RGB) para admitir opacidad: bg-primary/10.
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+const tokens = ["bg", "surface", "raised", "line", "ink", "muted", "faint", "primary", "on-primary", "primary-soft", "primary-ink",
+  "secondary", "warm", "warm-ink", "accent", "protein", "fat", "carbs", "fiber", "water", "micro", "warn", "danger", "success", "hero", "hero-ink"];
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      fontFamily: { sans: ['"Geist Variable"', "ui-sans-serif", "system-ui", "sans-serif"] },
-      colors: {
-        bg: v("bg"), surface: v("surface"), raised: v("raised"), line: v("line"),
-        ink: v("ink"), muted: v("muted"), faint: v("faint"),
-        brand: v("brand"), "brand-ink": v("brand-ink"),
-        protein: v("protein"), fat: v("fat"), carbs: v("carbs"), fiber: v("fiber"),
-        water: v("water"), micro: v("micro"),
-        warn: v("warn"), danger: v("danger")
+      fontFamily: {
+        sans: ['"Geist Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque Variable"', '"Geist Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
       },
-      borderRadius: { xl: "14px", "2xl": "18px" },
-      boxShadow: { card: "0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.5)" }
-    }
+      colors: Object.fromEntries(tokens.map((t) => [t, v(t)])),
+      borderRadius: { xl: "14px", "2xl": "20px", "3xl": "28px" },
+      boxShadow: {
+        card: "0 1px 2px rgb(var(--shadow) / 0.06), 0 10px 28px -18px rgb(var(--shadow) / 0.35)",
+        float: "0 12px 32px -12px rgb(var(--shadow) / 0.45)",
+      },
+      transitionTimingFunction: { out: "cubic-bezier(.2,.8,.2,1)", spring: "cubic-bezier(.34,1.56,.64,1)" },
+    },
   },
-  plugins: []
+  plugins: [],
 };

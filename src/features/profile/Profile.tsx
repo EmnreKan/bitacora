@@ -12,6 +12,7 @@ import { exportBackup, undoImport } from "@/lib/backup";
 import { RescueCopies, StorageStatus } from "@/features/shared/Recovery";
 import { Button, Card, CardHeader, Field, Input, NumberInput, Segmented, Sheet, Switch, toast } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
+import { MascotArt } from "@/mascots/Mascot";
 
 const TARGET_FIELDS: { k: keyof Targets; label: string; unit: string }[] = [
   { k: "kcal", label: "Calorías", unit: "kcal" }, { k: "protein", label: "Proteína", unit: "g" }, { k: "fat", label: "Grasa", unit: "g" },
@@ -25,17 +26,17 @@ export function Profile() {
       <PageTitle title="Perfil" subtitle="Objetivos, referencias, recordatorios y tus datos." />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="lg:col-span-2">
-          <CardHeader title={<span className="flex items-center gap-2"><Target size={17} className="text-brand" />Objetivos diarios</span>} subtitle="Captura los de tu plan. La app no calcula ni recomienda calorías por ti." />
+          <CardHeader title={<span className="flex items-center gap-2"><Target size={17} className="text-primary-ink" />Objetivos diarios</span>} subtitle="Captura los de tu plan. La app no calcula ni recomienda calorías por ti." />
           <TargetsEditor />
         </Card>
 
         <Card>
-          <CardHeader title={<span className="flex items-center gap-2"><CalendarDays size={17} className="text-brand" />Semana tipo</span>} subtitle="Qué días suelen ser de entrenamiento. Puedes cambiar un día específico desde el Resumen." />
+          <CardHeader title={<span className="flex items-center gap-2"><CalendarDays size={17} className="text-primary-ink" />Semana tipo</span>} subtitle="Qué días suelen ser de entrenamiento. Puedes cambiar un día específico desde el Resumen." />
           <div className="flex flex-wrap gap-2 px-4 pb-4 pt-3 md:px-5">
             {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((d, i) => {
               const on = s.weekPattern[i] === "entreno";
               return <button key={i} aria-pressed={on} onClick={() => st.updateSettings({ weekPattern: s.weekPattern.map((x, j) => (j === i ? (on ? "descanso" : "entreno") : x)) as DayType[] })}
-                className={cn("h-11 min-w-[52px] rounded-xl border px-2 text-[13px] font-medium", on ? "border-brand bg-brand/10 text-brand" : "border-line text-muted")}>{d}</button>;
+                className={cn("h-11 min-w-[52px] rounded-xl border px-2 text-[13px] font-medium", on ? "border-primary bg-primary/10 text-primary-ink" : "border-line text-muted")}>{d}</button>;
             })}
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-line px-4 py-4 md:px-5">
@@ -47,7 +48,19 @@ export function Profile() {
         <Card>
           <CardHeader title="Apariencia" />
           <div className="px-4 pb-4 pt-3 md:px-5">
+            <p className="label mb-2">Tema</p>
             <Segmented value={s.theme} onChange={(v) => st.updateSettings({ theme: v })} options={[{ value: "dark", label: <span className="flex items-center gap-1.5"><Moon size={14} />Oscuro</span> }, { value: "light", label: <span className="flex items-center gap-1.5"><Sun size={14} />Claro</span> }, { value: "system", label: <span className="flex items-center gap-1.5"><Monitor size={14} />Sistema</span> }]} />
+            <p className="mt-2 text-[12.5px] text-muted">Claro «Electric Blue» u oscuro «Solar Energy». «Sistema» cambia solo según tu teléfono.</p>
+            <p className="label mb-2 mt-5">Animaciones</p>
+            <Segmented value={s.motion ?? "sistema"} onChange={(v) => st.updateSettings({ motion: v })} options={[{ value: "sistema", label: "Como mi teléfono" }, { value: "reducido", label: "Reducidas" }]} />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Bro & Bun" subtitle="Te acompañan con frases cortas. No juzgan lo que comes y puedes apagarlos." />
+          <div className="px-4 pb-4 pt-3 md:px-5">
+            <div className="mb-3 flex items-end gap-2">{s.mascots !== "ninguno" && s.mascots !== "bun" && <MascotArt who="bro" state="bienvenida" size={72} />}{s.mascots !== "ninguno" && s.mascots !== "bro" && <MascotArt who="bun" state="bienvenida" size={72} />}{s.mascots === "ninguno" && <p className="text-[13px] text-muted">Apagados. No aparecerán en ninguna pantalla.</p>}</div>
+            <Segmented value={s.mascots ?? "ambos"} onChange={(v) => st.updateSettings({ mascots: v })} options={[{ value: "ambos", label: "Ambos" }, { value: "bro", label: "Bro" }, { value: "bun", label: "Bun" }, { value: "ninguno", label: "Ninguno" }]} />
           </div>
         </Card>
 
@@ -56,7 +69,7 @@ export function Profile() {
         <DataCard />
 
         <Card className="lg:col-span-2">
-          <CardHeader title={<span className="flex items-center gap-2"><ShieldCheck size={17} className="text-brand" />Privacidad y fuentes</span>} />
+          <CardHeader title={<span className="flex items-center gap-2"><ShieldCheck size={17} className="text-primary-ink" />Privacidad y fuentes</span>} />
           <div className="space-y-2 px-4 pb-5 pt-2 text-[13px] leading-relaxed text-muted md:px-5">
             <p>Tus registros se guardan solo en este dispositivo (IndexedDB del navegador). No hay cuentas, servidores ni analítica. Si borras los datos del navegador o cambias de teléfono, recupéralos con un respaldo.</p>
             <p>Los valores de la base de alimentos son aproximados por 100 g, redondeados a partir de tablas de composición de referencia (USDA FoodData Central y el Sistema Mexicano de Alimentos Equivalentes). Los platillos se calculan con su receta típica y se marcan como «estimado». Los productos de marca vienen de Open Food Facts o de lo que tú captures de la etiqueta.</p>
@@ -110,7 +123,7 @@ function Reminders() {
   const st = useStore(); const r = st.settings.reminders; const up = (p: Partial<typeof r>) => st.updateSettings({ reminders: { ...r, ...p } });
   return (
     <Card>
-      <CardHeader title={<span className="flex items-center gap-2"><BellRing size={17} className="text-brand" />Recordatorios</span>} subtitle="Se agregan al calendario de tu teléfono y te avisan aunque la app esté cerrada." />
+      <CardHeader title={<span className="flex items-center gap-2"><BellRing size={17} className="text-primary-ink" />Recordatorios</span>} subtitle="Se agregan al calendario de tu teléfono y te avisan aunque la app esté cerrada." />
       <div className="space-y-1 px-4 pb-4 pt-2 md:px-5">
         {([["supplements", "Suplementos, a la hora de cada toma"], ["water", "Agua, cada 2 horas de 9:00 a 21:00"], ["meals", "Horas de comida"], ["backup", "Respaldo semanal (domingo 10:00)"]] as const).map(([k, l]) => (
           <label key={k} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-line/60"><span className="text-[14px]">{l}</span><Switch checked={r[k]} onCheckedChange={(v) => up({ [k]: v })} label={l} /></label>
@@ -151,7 +164,7 @@ function DataCard() {
   };
   return (
     <Card>
-      <CardHeader title={<span className="flex items-center gap-2"><Database size={17} className="text-brand" />Tus datos</span>} subtitle="Exporta en CSV para Excel, o haz un respaldo completo." />
+      <CardHeader title={<span className="flex items-center gap-2"><Database size={17} className="text-primary-ink" />Tus datos</span>} subtitle="Exporta en CSV para Excel, o haz un respaldo completo." />
       <div className="px-4 pb-4 pt-3 md:px-5">
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={() => exportCSV("diario")}><Download size={15} />Diario CSV</Button>

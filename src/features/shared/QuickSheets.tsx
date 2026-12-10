@@ -23,7 +23,7 @@ export function DateStrip({ date, onChange, allowFuture = true }: { date: string
           const dis = !allowFuture && d > t;
           return (
             <button key={d} disabled={dis} onClick={() => onChange(d)} aria-pressed={d === date} aria-label={dayLabel(d)}
-              className={cn("flex h-14 flex-col items-center justify-center rounded-xl text-[12px] transition disabled:opacity-30", d === date ? "bg-brand text-brand-ink" : "text-muted hover:bg-raised", d === t && d !== date && "ring-1 ring-brand/50 text-ink")}>
+              className={cn("flex h-14 flex-col items-center justify-center rounded-xl text-[12px] transition disabled:opacity-30", d === date ? "bg-primary text-on-primary" : "text-muted hover:bg-raised", d === t && d !== date && "ring-1 ring-primary/50 text-ink")}>
               <span className="font-medium">{L[i]}</span><span className="text-[15px] font-semibold num">{Number(d.slice(8))}</span>
             </button>
           );
@@ -88,7 +88,7 @@ export function SuppCheckList({ date, compact }: { date: string; compact?: boole
           <div key={r.supp.id + r.slot} className="flex items-center gap-3 py-2.5">
             <button onClick={() => { if (done) r.logIds.forEach((id) => st.deleteSuppLog(id)); else { st.logSupplement(r.supp.id, date, r.dose - r.taken, r.slot); toast(`${r.supp.name}: tomado`); } }}
               aria-pressed={done} aria-label={done ? `Desmarcar ${r.supp.name}` : `Marcar ${r.supp.name} como tomado`}
-              className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition", done ? "border-brand bg-brand text-brand-ink" : "border-line text-transparent hover:border-brand/60")}>
+              className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition", done ? "border-primary bg-primary text-on-primary" : "border-line text-transparent hover:border-primary/60")}>
               <Check size={17} strokeWidth={3} className={done ? "pop" : ""} />
             </button>
             <div className="min-w-0 flex-1">

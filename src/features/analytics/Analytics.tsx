@@ -10,7 +10,7 @@ import { AXIS, ChartCard, ChartTooltip, GRID } from "@/features/shared/charts";
 import { ChartLine } from "lucide-react";
 
 type Period = "7" | "14" | "30" | "90" | "custom";
-const C = { kcal: "rgb(var(--brand))", protein: "rgb(var(--protein))", fat: "rgb(var(--fat))", carbs: "rgb(var(--carbs))", fiber: "rgb(var(--fiber))", water: "rgb(var(--water))", muted: "rgb(var(--muted))", micro: "rgb(var(--micro))" };
+const C = { kcal: "rgb(var(--primary))", protein: "rgb(var(--protein))", fat: "rgb(var(--fat))", carbs: "rgb(var(--carbs))", fiber: "rgb(var(--fiber))", water: "rgb(var(--water))", muted: "rgb(var(--muted))", micro: "rgb(var(--micro))" };
 
 export function Analytics() {
   const st = useStore(); const t = todayISO();
@@ -143,7 +143,7 @@ export function Analytics() {
           table={{ head: ["Suplemento", "Tomadas", "Programadas", "%"], rows: adh.per.map((p) => [p.name, fmt(p.taken), fmt(p.scheduled), p.pct === null ? "—" : fmt(p.pct * 100) + "%"]) }}>
           {adh.per.length ? <div className="space-y-3 px-3 py-2">{adh.per.map((p) => (
             <div key={p.id}><div className="mb-1 flex justify-between text-[13px]"><span>{p.name}</span><span className="num text-muted">{p.pct === null ? "no programado" : `${fmt(p.taken)} de ${fmt(p.scheduled)} · `}<b className="text-ink">{p.pct === null ? "" : fmt(p.pct * 100) + "%"}</b></span></div>
-              <div className="h-2 rounded-full bg-line/80"><div className="h-full rounded-full bg-brand" style={{ width: `${(p.pct ?? 0) * 100}%` }} /></div></div>))}</div>
+              <div className="h-2 rounded-full bg-line/80"><div className="h-full rounded-full bg-primary" style={{ width: `${(p.pct ?? 0) * 100}%` }} /></div></div>))}</div>
             : <p className="px-3 py-10 text-center text-[13px] text-muted">Sin suplementos registrados.</p>}
         </ChartCard>
 
@@ -239,12 +239,12 @@ function Heatmap() {
               {Array.from({ length: weeks }, (_, w) => {
                 const date = days[w * 7 + r]; const d = series.get(date); const lv = level(d); const future = date > t;
                 return <span key={w} title={future ? "" : `${dayLabel(date, "tiny")}: ${!d?.logged ? "sin registro" : d.goalsTotal ? `${d.goalsMet} de ${d.goalsTotal} objetivos` : "con registro"}`}
-                  className={cn("rounded-[3px]", future ? "opacity-0" : lv === 0 && "bg-line/70")} style={{ gridColumn: w + 2, gridRow: r + 2, ...(lv > 0 ? { background: `rgb(var(--brand) / ${[0, 0.28, 0.5, 0.75, 1][lv]})` } : {}) }} />;
+                  className={cn("rounded-[3px]", future ? "opacity-0" : lv === 0 && "bg-line/70")} style={{ gridColumn: w + 2, gridRow: r + 2, ...(lv > 0 ? { background: `rgb(var(--primary) / ${[0, 0.28, 0.5, 0.75, 1][lv]})` } : {}) }} />;
               })}
             </React.Fragment>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">Sin registro<span className="h-3 w-3 rounded-[3px] bg-line/70" />{[0.28, 0.5, 0.75, 1].map((o) => <span key={o} className="h-3 w-3 rounded-[3px]" style={{ background: `rgb(var(--brand) / ${o})` }} />)}Todos los objetivos</div>
+        <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">Sin registro<span className="h-3 w-3 rounded-[3px] bg-line/70" />{[0.28, 0.5, 0.75, 1].map((o) => <span key={o} className="h-3 w-3 rounded-[3px]" style={{ background: `rgb(var(--primary) / ${o})` }} />)}Todos los objetivos</div>
       </div>
     </Card>
   );

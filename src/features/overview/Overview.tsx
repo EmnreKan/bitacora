@@ -9,6 +9,8 @@ import { capitalize, cn, dayLabel, fmt, fmtFixed, fullDate, shiftDate, todayISO 
 import { Bar, Button, Card, CardHeader, Ring, Segmented } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
 import { AXIS, ChartTooltip } from "@/features/shared/charts";
+import { MascotArt, mascotLine, useMascotWho } from "@/mascots/Mascot";
+import type { MascotState } from "@/mascots/states";
 
 const MACROS = [
   { k: "protein", label: "Proteína", color: "rgb(var(--protein))" },
@@ -31,12 +33,16 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
   const planned = st.entries.filter((e) => e.date === date && e.planned).length;
   const run = streak(st);
   const weekMax = Math.max(tg.kcal ?? 0, ...week.map((d) => d.kcal ?? 0), 1);
+  // Bro & Bun en el héroe: solo reaccionan a si registraste y al tipo de día; nunca a cuánto comiste.
+  const mState: MascotState = date !== t ? "resumen" : meals.length === 0 ? (type === "descanso" ? "descanso" : "bienvenida") : run >= 7 && run % 7 === 0 ? "racha" : type === "descanso" ? "descanso" : "registro";
+  const who = useMascotWho(date);
+  const line = who ? mascotLine(who, mState, date) : null;
   const hour = new Date().getHours(); const hello = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
 
   return (
     <div>
       <PageTitle title={date === t ? `${hello}${st.settings.name ? ", " + st.settings.name : ""}` : capitalize(dayLabel(date))}
-        subtitle={<span className="flex flex-wrap items-center gap-2">{capitalize(fullDate(date))}{run > 1 && <span className="chip h-6 border-brand/30 bg-brand/10 text-brand"><Flame size={13} />{run} días registrando</span>}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2">{capitalize(fullDate(date))}{run > 1 && <span className="chip h-7 bg-warm/25 font-semibold text-ink"><Flame size={14} className="text-warm-ink" />{run} días registrando</span>}</span>}
         action={<div className="flex items-center gap-2">
           <Segmented size="sm" value={type} onChange={(v) => st.setDayType(date, v)} options={[{ value: "entreno", label: "Entreno" }, { value: "descanso", label: "Descanso" }]} />
           <div className="flex"><Button variant="ghost" size="icon" onClick={() => ui.setDate(shiftDate(date, -1))} aria-label="Día anterior"><ChevronLeft size={18} /></Button>
@@ -44,43 +50,46 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
         </div>} />
 
       {!hasTargets(st) && (
-        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-brand/30 bg-brand/[0.06] p-4">
-          <div className="flex items-center gap-3"><Target className="text-brand" size={20} /><div><p className="font-medium">Define tus objetivos</p><p className="text-[13px] text-muted">Captura las calorías y macros que te indicó tu nutriólogo para ver tu avance.</p></div></div>
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/[0.06] p-4">
+          <div className="flex items-center gap-3"><Target className="text-primary-ink" size={20} /><div><p className="font-medium">Define tus objetivos</p><p className="text-[13px] text-muted">Captura las calorías y macros que te indicó tu nutriólogo para ver tu avance.</p></div></div>
           <Button variant="primary" onClick={() => go("perfil")}>Configurar<ArrowRight size={16} /></Button>
         </Card>
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
         {/* Calorías y macros */}
-        <Card className="flex flex-col justify-center p-4 md:p-5">
+        {/* Héroe del día: el bloque con más peso visual responde «¿cuánto me queda?» */}
+        <section aria-label="Calorías y macronutrientes" className="relative flex min-w-0 flex-col justify-center rounded-3xl bg-hero p-5 text-hero-ink md:p-6">
+          {who && <MascotArt who={who} state={mState} size={64} className="absolute right-3 top-3 md:right-4 md:top-4" />}
           <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
-            <Ring value={kcal} max={tg.kcal} size={172} stroke={14}>
+            <Ring value={kcal} max={tg.kcal} size={172} stroke={14} color="rgb(var(--hero-ink))" track="rgb(var(--hero-ink) / 0.22)">
               <div>
-                <p className="text-[34px] font-semibold leading-none tracking-tight num">{remaining === null ? fmt(kcal) : fmt(Math.abs(remaining))}</p>
-                <p className="mt-1 text-[12.5px] text-muted">{remaining === null ? "kcal consumidas" : remaining >= 0 ? "kcal restantes" : "kcal sobre el objetivo"}</p>
+                <p className="display text-[40px] font-extrabold leading-none num">{remaining === null ? fmt(kcal) : fmt(Math.abs(remaining))}</p>
+                <p className="mt-1 text-[12.5px] font-medium">{remaining === null ? "kcal consumidas" : remaining >= 0 ? "kcal restantes" : "kcal sobre el objetivo"}</p>
               </div>
             </Ring>
             <div className="w-full flex-1 space-y-3">
-              <div className="flex items-baseline justify-between"><span className="label">Consumidas</span><span className="num text-[15px] font-semibold">{fmt(kcal)}<span className="text-muted font-normal"> / {tg.kcal ? fmt(tg.kcal) : "—"} kcal</span></span></div>
+              <div className="flex items-baseline justify-between"><span className="text-[13px] font-semibold">Consumidas</span><span className="num text-[15px] font-bold">{fmt(kcal)}<span className="font-medium"> / {tg.kcal ? fmt(tg.kcal) : "—"} kcal</span></span></div>
               {MACROS.map((m) => {
                 const v = n[m.k] ?? 0; const target = tg[m.k];
                 return (
                   <div key={m.k}>
-                    <div className="mb-1 flex items-baseline justify-between text-[13px]"><span className="flex items-center gap-1.5 text-muted"><span className="h-2 w-2 rounded-full" style={{ background: m.color }} />{m.label}</span>
-                      <span className="num"><b className="font-semibold text-ink">{fmt(v)}</b><span className="text-muted"> / {target ? fmt(target) : "—"} g</span>{target ? <span className="ml-2 text-faint">{fmt((v / target) * 100)}%</span> : null}</span></div>
-                    <Bar value={v} max={target} color={m.color} />
+                    <div className="mb-1 flex items-baseline justify-between text-[13px]"><span className="font-medium">{m.label}</span>
+                      <span className="num"><b className="font-bold">{fmt(v)}</b><span className="font-medium"> / {target ? fmt(target) : "—"} g</span>{target ? <span className="ml-2 font-medium">{fmt((v / target) * 100)}%</span> : null}</span></div>
+                    <Bar value={v} max={target} color="rgb(var(--hero-ink))" track="rgb(var(--hero-ink) / 0.22)" />
                   </div>
                 );
               })}
             </div>
           </div>
-          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
+          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-hero-ink/20 pt-4 [&_p]:!text-hero-ink">
             <MiniStat label="Azúcares" value={`${fmt(n.sugar)} g`} />
             <MiniStat label="Sodio" value={`${fmt(n.sodium)} mg`} sub={tg.sodium ? `límite ${fmt(tg.sodium)}` : undefined} />
             <MiniStat label="Comidas" value={`${meals.length}`} sub={planned ? `${planned} planificado(s)` : "registradas"} />
           </div>
-          {tot.estimatedShare > 0 && <p className="mt-3 text-[12px] text-faint">{fmt(tot.estimatedShare * 100)}% de las calorías de hoy vienen de valores estimados (platillos y base de referencia).</p>}
-        </Card>
+          {line && <p className="mt-4 text-[13px] font-semibold leading-snug">{line.name}: «{line.text}»</p>}
+          {tot.estimatedShare > 0 && <p className="mt-3 text-[12px] font-medium">{fmt(tot.estimatedShare * 100)}% de las calorías de hoy vienen de valores estimados (platillos y base de referencia).</p>}
+        </section>
 
         {/* Mosaicos */}
         <div className="grid grid-cols-2 gap-3 md:gap-4">
@@ -91,10 +100,10 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
             </div>
             <button onClick={(e) => { e.stopPropagation(); st.addWater(date, 250); }} className="mt-3 flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-water/10 text-[13px] font-medium text-water"><Plus size={14} />250 ml</button>
           </Tile>
-          <Tile icon={<Pill size={16} className="text-brand" />} label="Suplementos" onClick={() => ui.open("supps")}>
+          <Tile icon={<Pill size={16} className="text-primary-ink" />} label="Suplementos" onClick={() => ui.open("supps")}>
             {sched.length ? <>
               <p className="text-[20px] font-semibold leading-none num">{suppDone}<span className="text-[13px] text-muted"> / {sched.length} tomas</span></p>
-              <div className="mt-2 flex flex-wrap gap-1">{sched.map((r) => <span key={r.supp.id + r.slot} className={cn("h-2 flex-1 rounded-full", r.taken >= r.dose ? "bg-brand" : "bg-line")} />)}</div>
+              <div className="mt-2 flex flex-wrap gap-1">{sched.map((r) => <span key={r.supp.id + r.slot} className={cn("h-2 flex-1 rounded-full", r.taken >= r.dose ? "bg-primary" : "bg-line")} />)}</div>
               <p className="mt-2 truncate text-[12px] text-muted">{suppDone === sched.length ? "Todo listo por hoy" : `Sigue: ${sched.find((r) => r.taken < r.dose)?.supp.name} · ${sched.find((r) => r.taken < r.dose)?.slot}`}</p>
             </> : <p className="text-[13px] text-muted">Sin suplementos programados.</p>}
           </Tile>
@@ -105,10 +114,10 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
               <div className="mt-1 h-9"><ResponsiveContainer><LineChart data={spark}><YAxis hide domain={["dataMin - 0.3", "dataMax + 0.3"]} /><Line dataKey="trend" stroke="rgb(var(--muted))" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls /></LineChart></ResponsiveContainer></div>
             </> : <p className="text-[13px] text-muted">Registra tu peso para ver la tendencia.</p>}
           </Tile>
-          <Tile icon={<Target size={16} className="text-brand" />} label="Objetivos del día" onClick={() => go("analisis")}>
+          <Tile icon={<Target size={16} className="text-primary-ink" />} label="Objetivos del día" onClick={() => go("analisis")}>
             {evaluable.length ? <>
               <p className="text-[20px] font-semibold leading-none num">{met}<span className="text-[13px] text-muted"> de {evaluable.length}</span></p>
-              <ul className="mt-2 space-y-1">{evaluable.slice(0, 5).map((g) => <li key={g.key} className="flex items-center gap-1.5 text-[12px] text-muted"><span className={cn("grid h-4 w-4 place-items-center rounded-full", g.met ? "bg-brand text-brand-ink" : "border border-line")}>{g.met && <Check size={10} strokeWidth={3} />}</span>{g.label}</li>)}</ul>
+              <ul className="mt-2 space-y-1">{evaluable.slice(0, 5).map((g) => <li key={g.key} className="flex items-center gap-1.5 text-[12px] text-muted"><span className={cn("grid h-4 w-4 place-items-center rounded-full", g.met ? "bg-primary text-on-primary" : "border border-line")}>{g.met && <Check size={10} strokeWidth={3} />}</span>{g.label}</li>)}</ul>
             </> : <p className="text-[13px] text-muted">Registra comidas y define objetivos para ver tu cumplimiento.</p>}
           </Tile>
         </div>
@@ -117,7 +126,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
       {/* Acciones rápidas */}
       <div className="mt-4 grid grid-cols-4 gap-2 md:hidden">
         {[{ l: "Alimento", i: UtensilsCrossed, r: () => ui.openFood({ date, meal: "comida", planned: false }) }, { l: "Agua", i: Droplet, r: () => ui.open("water") }, { l: "Suplemento", i: Pill, r: () => ui.open("supps") }, { l: "Peso", i: Scale, r: () => ui.open("weight") }].map((a) => (
-          <button key={a.l} onClick={a.r} className="flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface text-[12px] font-medium text-muted active:scale-[.98]"><a.i size={18} className="text-ink" />{a.l}</button>
+          <button key={a.l} onClick={a.r} className="flex h-[76px] flex-col items-center justify-center gap-1.5 rounded-3xl bg-surface text-[12px] font-semibold text-ink transition active:scale-[.96]"><span className="grid h-9 w-9 place-items-center rounded-2xl bg-primary-soft text-primary-ink"><a.i size={18} /></span>{a.l}</button>
         ))}
       </div>
 
@@ -133,10 +142,10 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
               <BarChart data={week.map((d) => ({ ...d, label: dayLabel(d.date, "tiny"), shown: d.logged ? d.kcal ?? 0 : weekMax * 0.06 }))} margin={{ top: 6, right: 8, left: 8, bottom: 0 }}>
                 <XAxis dataKey="label" {...AXIS} interval={0} />
                 <YAxis hide domain={[0, weekMax * 1.08]} />
-                <Tooltip cursor={{ fill: "rgb(var(--line) / 0.4)" }} content={<ChartTooltip rows={[{ key: "kcal", label: "Calorías", color: "rgb(var(--brand))", unit: "kcal" }, { key: "protein", label: "Proteína", color: "rgb(var(--protein))", unit: "g" }]} />} />
+                <Tooltip cursor={{ fill: "rgb(var(--line) / 0.4)" }} content={<ChartTooltip rows={[{ key: "kcal", label: "Calorías", color: "rgb(var(--primary))", unit: "kcal" }, { key: "protein", label: "Proteína", color: "rgb(var(--protein))", unit: "g" }]} />} />
                 {tg.kcal && <ReferenceLine y={tg.kcal} stroke="rgb(var(--muted))" strokeDasharray="4 4" />}
                 <RBar dataKey="shown" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
-                  {week.map((d) => <Cell key={d.date} fill={d.logged ? "rgb(var(--brand))" : "rgb(var(--line))"} fillOpacity={d.logged ? (d.date === date ? 1 : 0.7) : 0.6} />)}
+                  {week.map((d) => <Cell key={d.date} fill={d.logged ? "rgb(var(--primary))" : "rgb(var(--line))"} fillOpacity={d.logged ? (d.date === date ? 1 : 0.7) : 0.6} />)}
                 </RBar>
               </BarChart>
             </ResponsiveContainer>

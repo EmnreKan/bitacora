@@ -11,6 +11,7 @@
     "test:e2e": "python scripts/e2e/flow.py"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/geist": "^5.1.0",
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-dropdown-menu": "^2.1.2",

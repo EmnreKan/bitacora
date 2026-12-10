@@ -38,11 +38,11 @@ export function Planner() {
           const p = dayTotals(st, d, "plan").food.kcal ?? 0; const r = hasFoodLog(st, d) ? dayTotals(st, d).total.kcal ?? 0 : null; const target = targetsFor(st, d).kcal; const type = dayTypeFor(st, d);
           return (
             <button key={d} id={"plan-" + d} onClick={() => setSel(d)} aria-pressed={d === sel}
-              className={cn("card w-[132px] shrink-0 p-3 text-left transition md:w-auto", d === sel ? "border-brand/60 ring-1 ring-brand/40" : "hover:border-line")}>
-              <p className={cn("text-[12px] font-medium", d === t ? "text-brand" : "text-muted")}>{capitalize(dayLabel(d, "short"))}</p>
+              className={cn("card w-[132px] shrink-0 p-3 text-left transition md:w-auto", d === sel ? "border-primary/60 ring-1 ring-primary/40" : "hover:border-line")}>
+              <p className={cn("text-[12px] font-medium", d === t ? "text-primary-ink" : "text-muted")}>{capitalize(dayLabel(d, "short"))}</p>
               <Badge tone={type === "entreno" ? "brand" : "neutral"} className="mt-1">{type === "entreno" ? "Entreno" : "Descanso"}</Badge>
               <p className="mt-2 text-[17px] font-semibold num">{fmt(p)}<span className="text-[11px] font-normal text-muted"> plan</span></p>
-              <Bar value={p} max={target} color="rgb(var(--brand))" className="mt-1.5" height={4} />
+              <Bar value={p} max={target} color="rgb(var(--primary))" className="mt-1.5" height={4} />
               <p className="mt-1.5 text-[11.5px] text-muted num">{r === null ? "Sin registro real" : `Real: ${fmt(r)} kcal`}</p>
             </button>
           );
@@ -159,7 +159,7 @@ function ShoppingList({ open, ws, onClose }: { open: boolean; ws: string; onClos
           <div key={c} className="mb-3"><p className="label mb-1">{c}</p>
             {items.filter((i) => i.cat === c).map((i) => (
               <label key={i.k} className="flex min-h-[44px] cursor-pointer items-center gap-3 border-b border-line/60 py-1.5">
-                <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--brand))]" checked={done.has(i.k)} onChange={() => setDone((s) => { const n = new Set(s); if (n.has(i.k)) n.delete(i.k); else n.add(i.k); return n; })} />
+                <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--primary))]" checked={done.has(i.k)} onChange={() => setDone((s) => { const n = new Set(s); if (n.has(i.k)) n.delete(i.k); else n.add(i.k); return n; })} />
                 <span className={cn("flex-1 text-[14px]", done.has(i.k) && "text-muted line-through")}>{i.name}</span>
                 <span className="text-[13px] text-muted num">{fmt(Math.ceil(i.g / 10) * 10)} {i.unit}</span>
               </label>

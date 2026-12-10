@@ -1,55 +1,40 @@
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "./design/tokens.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/*
-  Sistema de diseño "Bitácora"
-  - Grafito como fondo, tarjetas en gris oscuro, esmeralda como color de marca.
-  - Macros con colores validados para daltonismo (orden P, G, C, Fibra), pasos propios para claro y oscuro.
-  - Tipografía Geist con números tabulares.
-*/
-:root {
-  --bg: 246 246 244; --surface: 255 255 255; --raised: 241 241 239; --line: 228 228 224;
-  --ink: 17 18 20; --muted: 89 90 98; --faint: 98 99 107;
-  --brand: 3 105 76; --brand-ink: 255 255 255;
-  --protein: 224 41 79; --fat: 124 77 235; --carbs: 183 121 31; --fiber: 14 147 132;
-  --water: 29 78 216; --micro: 192 38 211; --warn: 146 64 14; --danger: 185 28 28;
-  color-scheme: light;
-}
-.dark {
-  --bg: 11 12 14; --surface: 20 21 24; --raised: 28 29 33; --line: 38 39 44;
-  --ink: 237 237 239; --muted: 160 161 169; --faint: 138 139 147;
-  --brand: 16 185 129; --brand-ink: 4 18 12;
-  --protein: 239 90 111; --fat: 155 123 242; --carbs: 204 139 18; --fiber: 31 168 150;
-  --water: 76 141 246; --micro: 232 121 249; --warn: 245 165 36; --danger: 242 85 90;
-  color-scheme: dark;
-}
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
   body { font-feature-settings: "tnum" 1, "cv11" 1; min-height: 100dvh; }
-  :focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; border-radius: 8px; }
+  :focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; border-radius: 8px; }
   input, select, textarea { font-size: 16px; }
   input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
-  ::selection { background: rgb(var(--brand) / 0.3); }
+  ::selection { background: rgb(var(--primary) / 0.3); }
+  h1, h2 { font-family: var(--font-display); }
+  svg.lucide[stroke-width="2"] { stroke-width: 1.75; } /* iconos más finos por defecto; los que fijan otro grosor lo conservan */
 }
 
 @layer components {
-  .card { @apply rounded-2xl border border-line/70 bg-surface; }
+  .card { @apply rounded-3xl border border-line/80 bg-surface; }
+  .display { font-family: var(--font-display); letter-spacing: -0.02em; }
   .label { @apply text-[13px] font-medium text-muted; }
   .num { font-variant-numeric: tabular-nums; }
-  .field { @apply h-11 w-full rounded-xl border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-faint focus:border-brand focus:outline-none; }
-  .chip { @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-[13px] font-medium text-muted; }
+  .field { @apply h-12 w-full rounded-2xl border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-faint focus:border-primary focus:outline-none; }
+  .chip { @apply inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-medium text-muted; }
   .scroll-x { @apply flex gap-2 overflow-x-auto; scrollbar-width: none; }
   button.chip, a.chip { min-height: 44px; } /* chips tocables: 44 px mínimo */
   .scroll-x::-webkit-scrollbar { display: none; }
   .hatch { background-image: repeating-linear-gradient(135deg, rgb(var(--line)) 0 2px, transparent 2px 6px); }
 }
 
+/* Movimiento reducido: preferencia del sistema o ajuste «Animaciones: reducidas» (clase en <html>). */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 
 /* Hojas (sheets) y diálogos */
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -58,3 +43,8 @@
 .sheet-overlay[data-state="open"] { animation: fade-in .18s ease-out; }
 .sheet-content[data-state="open"] { animation: sheet-up .24s cubic-bezier(.2,.8,.2,1); }
 .pop { animation: pop .35s cubic-bezier(.2,.8,.2,1); }
+/* Bro & Bun: entran con un pequeño rebote y luego «respiran» muy despacio. Con movimiento reducido, quietos. */
+@keyframes mascot-in { from { transform: translateY(8px) scale(.94); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes mascot-breathe { 0%, 100% { transform: none } 50% { transform: translateY(-2px) } }
+.mascot-in { animation: mascot-in .36s var(--ease-spring) both, mascot-breathe 4s ease-in-out .4s infinite; }
+.mascot-in svg { width: 100%; height: 100%; display: block; }

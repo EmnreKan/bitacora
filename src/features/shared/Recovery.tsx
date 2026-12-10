@@ -48,7 +48,7 @@ export function RecoveryScreen({ error }: { error?: string }) {
       <p className="mt-2 text-[14.5px] text-muted">Tus datos no se borraron. Primero descarga una copia de emergencia; después prueba recargar o reparar.</p>
       {error && <p className="mt-3 break-words rounded-xl border border-line bg-raised p-3 text-[12.5px] text-muted">Detalle técnico: {error}</p>}
       <div className="mt-6 grid gap-2">
-        <button className={`${btn} bg-brand text-brand-ink`} disabled={busy} onClick={() => run(downloadRaw)}><Download size={17} />Descargar copia de emergencia</button>
+        <button className={`${btn} bg-primary text-on-primary`} disabled={busy} onClick={() => run(downloadRaw)}><Download size={17} />Descargar copia de emergencia</button>
         <button className={`${btn} border border-line bg-raised`} disabled={busy} onClick={() => location.reload()}><RefreshCw size={17} />Recargar</button>
         <button className={`${btn} border border-line bg-raised`} disabled={busy} onClick={() => run(repairStored)}><ShieldCheck size={17} />Reparar mis datos</button>
         <button className={`${btn} border border-line bg-raised`} disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={17} />Restaurar desde un respaldo</button>
@@ -113,7 +113,7 @@ export function StorageStatus() {
   if (p === "…") return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3">
-      {p ? <ShieldCheck size={18} className="text-brand" /> : <ShieldAlert size={18} className="text-warn" />}
+      {p ? <ShieldCheck size={18} className="text-primary-ink" /> : <ShieldAlert size={18} className="text-warn" />}
       <p className="min-w-0 flex-1 text-[13px]">{p === null ? "Este navegador no informa si protege tus datos." : p ? "Almacenamiento protegido: el navegador no borrará tus datos por falta de espacio." : "Almacenamiento sin protección: el navegador podría borrar tus datos si le falta espacio."}</p>
       {p === false && <Button size="sm" onClick={() => void ask()}>Proteger</Button>}
     </div>

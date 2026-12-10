@@ -38,7 +38,7 @@ export const DEFAULT_MICRO_REFS: Partial<Record<NutrientKey, number>> = {
 };
 
 export const MACRO_COLOR: Record<string, string> = {
-  kcal: "rgb(var(--brand))", protein: "rgb(var(--protein))", fat: "rgb(var(--fat))", carbs: "rgb(var(--carbs))", fiber: "rgb(var(--fiber))", water: "rgb(var(--water))", micro: "rgb(var(--micro))",
+  kcal: "rgb(var(--primary))", protein: "rgb(var(--protein))", fat: "rgb(var(--fat))", carbs: "rgb(var(--carbs))", fiber: "rgb(var(--fiber))", water: "rgb(var(--water))", micro: "rgb(var(--micro))",
 };
 
 export function addNutrients(a: Nutrients, b: Nutrients, factor = 1): Nutrients {
