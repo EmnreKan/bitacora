@@ -74,7 +74,11 @@ export function dayTotals(st: DataState, date: string, mode: "real" | "plan" = "
   return { total: addNutrients(food, supps), food, supps, estimatedShare: kcalAll ? estimatedKcal / kcalAll : 0 };
 }
 export const dayTypeFor = (st: DataState, date: string): DayType => st.dayTypes[date] ?? st.settings.weekPattern[weekday(date)] ?? "descanso";
-export const targetsFor = (st: DataState, date: string): Targets => st.settings.targets[dayTypeFor(st, date)] ?? {};
+/** Objetivos que valían ese día: los del periodo histórico que lo cubre, o los actuales. */
+export const targetsFor = (st: DataState, date: string): Targets => {
+  const period = (st.settings.targetsHistory ?? []).find((h) => date <= h.until);
+  return (period ? period.targets : st.settings.targets)[dayTypeFor(st, date)] ?? {};
+};
 export const hasTargets = (st: DataState) => Object.values(st.settings.targets).some((t) => t.kcal || t.protein);
 export const waterOn = (st: DataState, date: string) => st.water.filter((w) => w.date === date).reduce((a, w) => a + w.ml, 0);
 export const hasFoodLog = (st: DataState, date: string) => st.entries.some((e) => e.date === date && !e.planned);

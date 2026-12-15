@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Food } from "@/data/foods";
-import { uid, nowHM, todayISO } from "@/lib/utils";
+import { uid, nowHM, todayISO, shiftDate } from "@/lib/utils";
 import { finishHydration, persistStorage, saveRescueCopy, setPendingNotice, writeKey, PREIMPORT_KEY } from "@/lib/storage";
-import type { DataState, DayType, LogEntry, MealKey, Purchase, Settings, Supplement, SuppLog, Template, TemplateItem, WaterEntry, WeightEntry } from "./types";
+import type { DataState, DayType, LogEntry, MealKey, Profile, Purchase, Settings, Targets, TargetsSource, Supplement, SuppLog, Template, TemplateItem, WaterEntry, WeightEntry } from "./types";
 import { buildDemo } from "./demo";
 import { DATA_VERSION, STORE_KEY, defaultSettings, emptyData, mergeBackup, migrateData, pickData, repairData, validateData } from "./schema";
 
@@ -28,6 +28,10 @@ interface Actions {
   deletePurchase: (id: string) => void;
   setDayType: (date: string, t: DayType) => void;
   updateSettings: (patch: Partial<Settings>) => void;
+  /** Cambia parte del perfil (se combina con lo que ya hay). */
+  updateProfile: (patch: Partial<Profile>) => void;
+  /** Aplica objetivos nuevos y anota de dónde salen. Los días anteriores conservan los objetivos que tenían. */
+  setTargets: (targets: Record<DayType, Targets>, source: TargetsSource, estimate?: Profile["estimate"]) => void;
   addCustomFood: (f: Food) => void;
   deleteCustomFood: (id: string) => void;
   toggleFavorite: (foodId: string) => void;
@@ -44,6 +48,21 @@ interface Actions {
 }
 
 export type Store = DataState & Actions & { hydrated: boolean };
+
+/**
+ * Historial de objetivos: si los objetivos cambian hoy, los que había valen hasta ayer.
+ * Así el cumplimiento de días pasados no se recalcula con objetivos nuevos (regla: el perfil no reescribe el historial).
+ * Varios cambios el mismo día solo crean un periodo. No se guarda el periodo si los objetivos eran de demostración o estaban vacíos.
+ */
+export function withTargetsHistory(prev: Settings, next: Settings, today = todayISO()): Settings {
+  if (prev.targets === next.targets || JSON.stringify(prev.targets) === JSON.stringify(next.targets)) return next;
+  const empty = !Object.values(prev.targets).some((t) => Object.values(t).some((n) => typeof n === "number" && n > 0));
+  if (empty || prev.targetsDemo) return next;
+  const until = shiftDate(today, -1);
+  const hist = prev.targetsHistory ?? [];
+  if (hist.some((h) => h.until >= until)) return next; // ya hay un periodo que cubre hasta ayer
+  return { ...next, targetsHistory: [...hist, { until, targets: prev.targets }].sort((a, b) => a.until.localeCompare(b.until)) };
+}
 
 export const useStore = create<Store>()(
   persist(
@@ -103,7 +122,12 @@ export const useStore = create<Store>()(
       deletePurchase: (id) => set((s) => ({ purchases: s.purchases.filter((p) => p.id !== id) })),
 
       setDayType: (date, t) => set((s) => ({ dayTypes: { ...s.dayTypes, [date]: t } })),
-      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      updateSettings: (patch) => set((s) => ({ settings: withTargetsHistory(s.settings, { ...s.settings, ...patch }) })),
+      updateProfile: (patch) => set((s) => ({ settings: { ...s.settings, profile: { ...s.settings.profile, ...patch } } })),
+      setTargets: (targets, source, estimate) => set((s) => {
+        const next = { ...s.settings, targets, targetsDemo: false, profile: { ...s.settings.profile, targetsSource: source, ...(estimate ? { estimate } : {}) } };
+        return { settings: withTargetsHistory(s.settings, next) };
+      }),
       addCustomFood: (f) => set((s) => ({ customFoods: [...s.customFoods.filter((x) => x.id !== f.id), f] })),
       deleteCustomFood: (id) => set((s) => ({ customFoods: s.customFoods.filter((x) => x.id !== id), favorites: s.favorites.filter((x) => x !== id) })),
       toggleFavorite: (foodId) => set((s) => ({ favorites: s.favorites.includes(foodId) ? s.favorites.filter((x) => x !== foodId) : [...s.favorites, foodId] })),

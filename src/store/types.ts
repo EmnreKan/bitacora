@@ -50,6 +50,47 @@ export interface Targets { kcal?: number; protein?: number; fat?: number; carbs?
 
 export type MascotPref = "ambos" | "bro" | "bun" | "ninguno";
 
+// ---------- Perfil (Fase 2B, datos v3) ----------
+export type GoalKey = "perdida_grasa" | "ganar_musculo" | "recomposicion" | "mantenimiento" | "habitos" | "rendimiento" | "aumento_peso" | "personalizado";
+export type ActivityLevel = "sedentario" | "ligero" | "moderado" | "activo" | "muy_activo";
+/** Sexo usado SOLO para las fórmulas metabólicas. Puede omitirse. */
+export type MetabolicSex = "masculino" | "femenino";
+export type DietPref = "vegetariano" | "vegano" | "pescetariano" | "sin_lactosa" | "sin_gluten" | "sin_cerdo" | "sin_mariscos" | "sin_nueces" | "bajo_sodio";
+/** De dónde salen los objetivos activos: estimación de la app, captura propia o del nutriólogo. */
+export type TargetsSource = "estimado" | "personalizado" | "nutriologo";
+
+/** Resultado guardado de la última estimación aplicada (para mostrar «estimado vs. tuyo»). */
+export interface SavedEstimate {
+  at: string; // ISO
+  method: "mifflin" | "mifflin-promedio" | "katch";
+  bmr: number; tdee: number;
+  targets: Targets;
+}
+
+export interface Profile {
+  /** Año de nacimiento aproximado (se calcula a partir de la edad que escribe la persona). */
+  birthYear?: number;
+  sex?: MetabolicSex;
+  heightCm?: number;
+  bodyFatPct?: number;
+  activity?: ActivityLevel;
+  trainingDays?: number; // 0 a 7 por semana
+  goal?: GoalKey;
+  secondaryGoals: GoalKey[];
+  customGoal?: string;
+  diet: { prefs: DietPref[]; avoid?: string };
+  units: { weight: "kg" | "lb"; height: "cm" | "ftin" };
+  targetsSource?: TargetsSource;
+  estimate?: SavedEstimate;
+  /** Fecha (ISO) en que terminó o saltó el primer uso. */
+  setupAt?: string;
+  /** La tarjeta «Completa tu perfil» se ocultó. */
+  hidePrompt?: boolean;
+}
+
+/** Objetivos de un periodo pasado: valen para las fechas <= until. Así cambiar objetivos no reescribe el historial. */
+export interface TargetsPeriod { until: string; targets: Record<DayType, Targets> }
+
 export interface Settings {
   name: string;
   theme: "dark" | "light" | "system";
@@ -65,6 +106,10 @@ export interface Settings {
   /** Última vez que se descargó un respaldo completo (ISO) y hasta cuándo se pospuso el aviso semanal. */
   lastBackupAt?: string;
   backupSnoozeUntil?: string;
+  /** Perfil personal (v3). */
+  profile: Profile;
+  /** Objetivos anteriores por periodo (v3). Vacío si nunca cambiaron. */
+  targetsHistory: TargetsPeriod[];
   /** Bro & Bun: quién aparece (por defecto ambos). Opcional: no requiere migración. */
   mascots?: MascotPref;
   /** Animaciones: "sistema" sigue la preferencia del teléfono; "reducido" las apaga siempre. */

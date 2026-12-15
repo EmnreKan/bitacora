@@ -1,11 +1,13 @@
 // Esquema de los datos persistidos: valores por defecto, validación estricta, reparación y migraciones.
 // No depende del store para poder usarse en el arranque, en la pantalla de recuperación y en las pruebas.
 import { DEFAULT_MICRO_REFS, NUTRIENTS, type NutrientKey } from "@/data/nutrients";
-import { MEALS, type DataState, type Settings } from "./types";
+import { MEALS, type DataState, type Profile, type Settings } from "./types";
 
 /** Versión actual de la forma de los datos. Súbela y agrega una migración cada vez que cambie DataState. */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 export const STORE_KEY = "bitacora-v1";
+
+export const defaultProfile = (): Profile => ({ secondaryGoals: [], diet: { prefs: [] }, units: { weight: "kg", height: "cm" } });
 
 export const defaultSettings = (): Settings => ({
   name: "",
@@ -16,6 +18,8 @@ export const defaultSettings = (): Settings => ({
   reminders: { water: true, meals: true, mealTimes: ["08:30", "14:30", "20:30"], supplements: true, backup: true },
   onboarded: false,
   includeToday: false,
+  profile: defaultProfile(),
+  targetsHistory: [],
 });
 
 export const emptyData = (): DataState => ({
@@ -105,7 +109,21 @@ export const VALIDATORS: Record<CollectionKey, Check> = {
   }),
 };
 
+export const GOAL_KEYS = ["perdida_grasa", "ganar_musculo", "recomposicion", "mantenimiento", "habitos", "rendimiento", "aumento_peso", "personalizado"] as const;
+export const ACTIVITY_KEYS = ["sedentario", "ligero", "moderado", "activo", "muy_activo"] as const;
+export const DIET_KEYS = ["vegetariano", "vegano", "pescetariano", "sin_lactosa", "sin_gluten", "sin_cerdo", "sin_mariscos", "sin_nueces", "bajo_sodio"] as const;
 const targets = obj({ kcal: opt(num({ min: 0 })), protein: opt(num({ min: 0 })), fat: opt(num({ min: 0 })), carbs: opt(num({ min: 0 })), fiber: opt(num({ min: 0 })), water: opt(num({ min: 0 })), sodium: opt(num({ min: 0 })) });
+const thisYear = new Date().getFullYear();
+const profile = obj({
+  birthYear: opt(num({ min: thisYear - 110, max: thisYear - 10, int: true })), sex: opt(oneOf(["masculino", "femenino"])),
+  heightCm: opt(num({ min: 100, max: 250 })), bodyFatPct: opt(num({ min: 3, max: 70 })), activity: opt(oneOf(ACTIVITY_KEYS)),
+  trainingDays: opt(num({ min: 0, max: 7, int: true })), goal: opt(oneOf(GOAL_KEYS)), secondaryGoals: arr(oneOf(GOAL_KEYS)), customGoal: opt(str),
+  diet: obj({ prefs: arr(oneOf(DIET_KEYS)), avoid: opt(str) }), units: obj({ weight: oneOf(["kg", "lb"]), height: oneOf(["cm", "ftin"]) }),
+  targetsSource: opt(oneOf(["estimado", "personalizado", "nutriologo"])),
+  estimate: opt(obj({ at: str, method: oneOf(["mifflin", "mifflin-promedio", "katch"]), bmr: num({ min: 0 }), tdee: num({ min: 0 }), targets })),
+  setupAt: opt(str), hidePrompt: opt(bool),
+});
+const targetsPeriod = obj({ until: date, targets: obj({ entreno: targets, descanso: targets }) });
 /** Validadores de cada campo de Settings (se usan uno por uno para poder reparar campo por campo). */
 export const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   name: str, theme: oneOf(["dark", "light", "system"]), targets: obj({ entreno: targets, descanso: targets }), targetsDemo: opt(bool),
@@ -113,6 +131,7 @@ export const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   reminders: obj({ water: bool, meals: bool, supplements: bool, backup: bool, mealTimes: arr(str) }), onboarded: bool, includeToday: bool,
   lastBackupAt: opt(str), backupSnoozeUntil: opt(date),
   mascots: opt(oneOf(["ambos", "bro", "bun", "ninguno"])), motion: opt(oneOf(["sistema", "reducido"])),
+  profile, targetsHistory: arr(targetsPeriod),
 };
 const OPTIONAL_SETTINGS = new Set<keyof Settings>(["targetsDemo", "goalWeight", "lastBackupAt", "backupSnoozeUntil", "mascots", "motion"]);
 const favorites = arr(nonEmpty);
@@ -174,6 +193,7 @@ export function repairData(raw: unknown): { data: DataState; report: RepairRepor
   for (const [k, c] of Object.entries(SETTINGS_FIELDS) as [keyof Settings, Check][]) {
     let v = s[k];
     if (k === "reminders" && isObj(v)) v = { ...def.reminders, ...v }; // campos nuevos de recordatorios
+    if (k === "profile" && isObj(v)) v = repairProfile(v);
     if (k === "microRefs" && isObj(v)) v = Object.fromEntries(Object.entries(v).filter(([nk, nv]) => NUTRIENT_KEYS.includes(nk as NutrientKey) && typeof nv === "number" && nv > 0));
     if (v === undefined) { if (!OPTIONAL_SETTINGS.has(k) && isObj(src.settings)) report.fixedSettings.push(k); continue; }
     if (run(c, v, k).length) { report.fixedSettings.push(k); report.issues.push(`settings.${k}: valor dañado, se restauró el valor por defecto.`); continue; }
@@ -181,6 +201,16 @@ export function repairData(raw: unknown): { data: DataState; report: RepairRepor
   }
   data.settings = out as unknown as Settings;
   return { data, report };
+}
+
+/** Repara el perfil campo por campo: lo inválido se quita (no se inventa), lo válido se conserva. */
+function repairProfile(v: Record<string, unknown>): Record<string, unknown> {
+  const def = defaultProfile() as unknown as Record<string, unknown>; const out: Record<string, unknown> = { ...def };
+  for (const [k, val] of Object.entries(v)) {
+    const probe = { ...def, [k]: val };
+    if (!run(profile, probe, "p").length) out[k] = val;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +235,16 @@ export const migrations: Record<number, (d: Record<string, unknown>) => Record<s
       return from ? { ...s, pauses: [{ from }] } : s;
     }) : d.supplements;
     return { ...d, ...(settings ? { settings } : {}), ...(supplements !== undefined ? { supplements } : {}) };
+  },
+  // v2 → v3: perfil personal e historial de objetivos. Solo agrega; no toca registros ni objetivos existentes.
+  // Quien ya tenía objetivos los capturó a mano (la app no los calculaba), así que se marcan como «personalizado».
+  2: (d) => {
+    if (!isObj(d.settings)) return d;
+    const s = d.settings;
+    const t = isObj(s.targets) ? Object.values(s.targets) : [];
+    const had = t.some((x) => isObj(x) && Object.values(x).some((n) => typeof n === "number" && n > 0));
+    const profile = isObj(s.profile) ? s.profile : { ...defaultProfile(), ...(had && !s.targetsDemo ? { targetsSource: "personalizado" } : {}), ...(s.onboarded ? { setupAt: "migrado" } : {}) };
+    return { ...d, settings: { ...s, profile, targetsHistory: Array.isArray(s.targetsHistory) ? s.targetsHistory : [] } };
   },
 };
 

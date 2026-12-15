@@ -126,7 +126,8 @@ async def main():
             check(txt.splitlines()[0].startswith("fecha,hora,comida") and len(txt.splitlines()) == 3, "CSV con encabezado y 2 filas")
             async with page.expect_download() as dl: await page.get_by_role("button", name="Respaldo completo").click()
             backup = json.load(open(await (await dl.value).path(), encoding="utf-8"))
-            check(backup["app"] == "bitacora" and backup["version"] == 2 and len(backup["data"]["entries"]) == 2, "respaldo JSON v2 completo")
+            check(backup["app"] == "bitacora" and backup["version"] == 3 and len(backup["data"]["entries"]) == 2, "respaldo JSON v3 completo")
+            check("profile" in backup["data"]["settings"] and "targetsHistory" in backup["data"]["settings"], "el respaldo incluye el perfil y el historial de objetivos")
             check((await state(page))["settings"].get("lastBackupAt"), "exportar anota la fecha del último respaldo")
 
             print("Importación estricta")

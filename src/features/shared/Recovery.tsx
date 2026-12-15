@@ -130,7 +130,7 @@ export function RescueCopies() {
     <div className="mt-3 rounded-2xl border border-line p-3">
       <p className="text-[13px] font-medium">Copias de rescate</p>
       <p className="text-[12px] text-muted">Se guardan antes de reparar o restaurar datos. Contienen los datos originales tal como estaban.</p>
-      <ul className="mt-2 space-y-1">{keys.slice(0, 5).map((k) => <li key={k} className="flex items-center justify-between gap-2 text-[12.5px]"><span className="truncate num">{k.replace("bitacora-rescate-", "")}</span><Button size="sm" variant="ghost" onClick={() => void save(k)}><Download size={15} />Descargar</Button></li>)}</ul>
+      <ul className="mt-2 space-y-1">{keys.slice(0, 5).map((k) => <li key={k} className="flex items-center justify-between gap-2 text-[12.5px]"><span className="truncate num">{k.startsWith("bitacora-antes-de-v") ? `Antes de actualizar a la versión ${k.slice(19)}` : k.replace("bitacora-rescate-", "")}</span><Button size="sm" variant="ghost" onClick={() => void save(k)}><Download size={15} />Descargar</Button></li>)}</ul>
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { DATA_VERSION, STORE_KEY } from "@/store/schema";
 
 export const RESCUE_PREFIX = "bitacora-rescate-";
 export const PREIMPORT_KEY = "bitacora-antes-de-importar";
+/** Copia intacta antes de migrar a una versión nueva de datos (p. ej. bitacora-antes-de-v3). Nunca se sobrescribe. */
+export const premigrationKey = (v: number) => `bitacora-antes-de-v${v}`;
 
 type Status = { phase: "loading" | "ready" | "failed"; error?: string };
 let status: Status = { phase: "loading" };
@@ -29,7 +31,7 @@ export async function saveRescueCopy(reason: string, raw: unknown = lastRaw): Pr
   return key;
 }
 export async function listRescueCopies(): Promise<string[]> {
-  try { return (await idbKeys()).map(String).filter((k) => k.startsWith(RESCUE_PREFIX)).sort().reverse(); } catch { return []; }
+  try { return (await idbKeys()).map(String).filter((k) => k.startsWith(RESCUE_PREFIX) || k.startsWith("bitacora-antes-de-v")).sort().reverse(); } catch { return []; }
 }
 export async function readKey(key: string): Promise<unknown> { return idbGet(key); }
 export async function deleteKey(key: string) { await idbDel(key); }
@@ -54,6 +56,10 @@ export const persistStorage: PersistStorage<unknown> = {
     const p = parsed as { state?: unknown; version?: unknown };
     const version = typeof p.version === "number" ? p.version : 1;
     if (version > DATA_VERSION) throw new Error(`Tus datos son de una versión más nueva de Bitácora (v${version}). Recarga para actualizar la app.`);
+    if (version < DATA_VERSION) { // copia de seguridad antes de migrar; si ya existe (otra pestaña, otro intento) se conserva la primera
+      const key = premigrationKey(DATA_VERSION);
+      if ((await idbGet(key)) === undefined) await idbSet(key, JSON.stringify({ app: "bitacora-rescate", reason: `Copia automática antes de actualizar tus datos a la versión ${DATA_VERSION}.`, savedAt: new Date().toISOString(), raw: typeof raw === "string" ? raw : JSON.stringify(raw) }));
+    }
     return { state: p.state ?? {}, version } as StorageValue<unknown>;
   },
   setItem: async (name, value) => {
