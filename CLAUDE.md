@@ -4,9 +4,9 @@ Este documento es para el próximo agente o desarrollador. Léelo completo antes
 
 ## 1. Qué es
 
-Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada para usarse en México siguiendo el plan de un nutriólogo (objetivos que captura el usuario, nunca calculados por la app). Todo el texto de la interfaz va en español de México, con unidades métricas y montos en MXN.
+Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada para usarse en México. Los objetivos pueden venir del nutriólogo, de la propia persona o de una **estimación de la app** (Fase 2B), siempre marcada como tal y editable. Todo el texto de la interfaz va en español de México, con unidades métricas y montos en MXN.
 
-**Rama con la versión más reciente:** `main` (incluye la Fase 1: estabilidad y confiabilidad). La Fase 2 (identidad, diseño y experiencia) avanza en `phase-2-product-experience`; la entrega 2A está documentada en `docs/fase-2a.md`.
+**Rama con la versión más reciente:** `main` (incluye la Fase 1: estabilidad y confiabilidad). La Fase 2A (diseño, temas, Bro & Bun) ya está en `main` (`docs/fase-2a.md`). La **Fase 2B** (perfil y primer uso) está en `phase-2b-user-profile`, sin fusionar (`docs/fase-2b.md`).
 
 ## 2. Comandos
 
@@ -19,6 +19,7 @@ Bitácora es una PWA personal de seguimiento nutricional, local-first, pensada p
 | `npx tsc --noEmit` | Solo revisa tipos |
 | `npm test` | Pruebas unitarias con Vitest (`tests/`) |
 | `python scripts/e2e/flow.py` | Prueba de flujo en Chromium headless con verificaciones; sale con código 1 si algo falla (requiere `npm run build` antes) |
+| `python scripts/e2e/profile.py` | Fase 2B: primer uso, perfil, unidades, migración v2→v3, respaldos con perfil, historial de objetivos y sin conexión |
 | `python scripts/e2e/screens.py` | Capturas en móvil (390×844) y escritorio (1440×900) |
 
 No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cada compilación y está en `.gitignore`.
@@ -32,9 +33,9 @@ No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cad
 - **Gráficas:** Recharts 2.13. Está deprecado en favor de v3; ver pendientes.
 - **Animación:** Framer Motion. `MotionConfig` usa `"user"` o `"always"` según `settings.motion` (`useMotionPref` en `App.tsx`, que también pone la clase `reduce-motion` en `<html>`). Las hojas y los personajes usan keyframes CSS de `index.css`.
 - **Estado:** Zustand.
-  - `src/store/store.ts` guarda los datos persistentes y sus acciones. Usa `persist` sobre IndexedDB con la clave `bitacora-v1` y **versión 2** (`DATA_VERSION`). `partialize` = `pickData`; `migrate` = `migrateData`; `merge` pasa todo por `repairData` y, si hubo daños, guarda una copia de rescate y deja un aviso.
+  - `src/store/store.ts` guarda los datos persistentes y sus acciones. Usa `persist` sobre IndexedDB con la clave `bitacora-v1` y **versión 3** (`DATA_VERSION`). `partialize` = `pickData`; `migrate` = `migrateData`; `merge` pasa todo por `repairData` y, si hubo daños, guarda una copia de rescate y deja un aviso.
   - `src/store/schema.ts` es la fuente de verdad del formato: valores por defecto, validadores por colección (`validateData`), reparación sin inventar datos (`repairData`), migraciones (`migrations[n]` lleva de n a n+1), lectura estricta de respaldos (`parseBackup`, todo o nada) y combinación (`mergeBackup`).
-  - `src/lib/storage.ts` es el adaptador de almacenamiento: **no escribe nada hasta que la lectura inicial terminó bien** (si falla, `storageStatus()` queda en `failed` y la app muestra la pantalla de recuperación), guarda copias de rescate (`bitacora-rescate-<fecha>`) y la copia previa a importar (`bitacora-antes-de-importar`), y pide almacenamiento persistente.
+  - `src/lib/storage.ts` es el adaptador de almacenamiento: **no escribe nada hasta que la lectura inicial terminó bien** (si falla, `storageStatus()` queda en `failed` y la app muestra la pantalla de recuperación), guarda copias de rescate (`bitacora-rescate-<fecha>`), la copia previa a importar (`bitacora-antes-de-importar`) y la copia previa a cada migración (`bitacora-antes-de-v<versión>`, una sola vez), y pide almacenamiento persistente.
   - `src/features/shared/Recovery.tsx`: `RootBoundary` (protección global en `main.tsx`), `RecoveryScreen` (no depende del store), avisos de reparación y de respaldo semanal, estado del almacenamiento y copias de rescate en Perfil. `src/lib/backup.ts`: exportar respaldo y deshacer importación.
   - `src/lib/ui-store.ts` guarda el estado efímero: fecha seleccionada, qué hoja está abierta y el contexto de la hoja de alimentos.
 - **Cálculos derivados:** funciones puras en `src/store/calc.ts` (reciben `DataState`). Ahí están totales del día, objetivos, series diarias, promedios móviles, adherencia, gasto, rachas, peso y tendencia. No dupliques esta lógica en los componentes.
@@ -51,7 +52,7 @@ No hay ESLint todavía (ver pendientes). `tsconfig.tsbuildinfo` se genera en cad
 
 ```
 src/
-  App.tsx                 shell, tema, bienvenida, ErrorBoundary por ruta, hojas globales, pide almacenamiento persistente
+  App.tsx                 shell, tema, primer uso (deja la app de fondo inerte), ErrorBoundary por ruta, hojas globales, pide almacenamiento persistente
   main.tsx                arranque, RootBoundary y registro del service worker
   index.css               capas base y componentes, animaciones (importa design/tokens.css)
   design/
@@ -61,6 +62,7 @@ src/
     draw.ts               dibujo SVG de Bro y Bun por partes (pose, ojos, boca, brazos, accesorios)
     states.ts             10 estados oficiales, frases y elección estable por semilla
     Mascot.tsx            MascotArt, Mascot (con frase), useMascotWho (respeta el ajuste)
+    onboarding.ts         frases de Bro & Bun por paso del primer uso (Fase 2B)
   components/
     AppShell.tsx          navegación (sidebar/bottom nav), useRoute, PageTitle, Logo
     ui.tsx                Button, Card, Sheet, Segmented, Switch, Field/Input/NumberInput/Select, Ring, Bar, Badge, Toaster, EmptyState, Stat
@@ -73,12 +75,14 @@ src/
     schema.ts             versión de datos, validación, reparación, migraciones, respaldos
     store.ts              Zustand + persistencia + acciones
     calc.ts               cálculos puros y selectores
+    energy.ts             motor de estimación (BMR, gasto, objetivos, completitud del perfil, semana tipo); fuentes en docs/fase-2b.md
     demo.ts               generador determinista de datos demo
   lib/
     utils.ts              cn, uid, fechas (date-fns, es), fmt/fmtFixed/money (es-MX), parseDecimal, CSV, descarga
     storage.ts            adaptador IndexedDB seguro, copias de rescate, almacenamiento persistente
     backup.ts             exportar respaldo, deshacer importación
     ui-store.ts           estado de interfaz
+    units.ts, useUnits.ts kg/lb y cm/pies-pulgadas (solo para mostrar y capturar; se guarda en kg y cm)
     search.ts, off.ts, ics.ts
   features/
     overview/Overview.tsx
@@ -86,7 +90,8 @@ src/
     supplements/Supplements.tsx, SupplementForm.tsx
     planner/Planner.tsx
     analytics/Analytics.tsx
-    profile/Profile.tsx
+    onboarding/Onboarding.tsx   primer uso de 12 pasos (Fase 2B)
+    profile/Profile.tsx, ProfileCards.tsx (encabezado, editar perfil, estimación, peso, preferencias, unidades), fields.tsx (controles compartidos con el primer uso)
     shared/QuickSheets.tsx (DateStrip, agua, peso, checklist de suplementos), charts.tsx (ChartCard, tooltip, ejes), Recovery.tsx
 tests/                    pruebas unitarias (Vitest 4, que usa su propio Vite 8 solo para pruebas, + fake-indexeddb)
 scripts/e2e/              pruebas Playwright en Python
@@ -134,13 +139,14 @@ scripts/brand/icons.py    genera public/icon-*.png desde el logo
 - **Suplementos:** alertas de reposición y caducidad, checklist de tomas, tabla de ingredientes activos del día (suplementos + comida + total, más los ingredientes propios como la creatina), costos mensual y diario, y tarjetas por suplemento (ingredientes, % de omega-3 real contra aceite total, dosis, costos, inventario con días restantes, caducidad, últimos 14 días). Menú para editar, registrar compra, ver historial (y deshacer tomas), pausar o reanudar y eliminar. El formulario tiene plantillas de Omega-3, creatina, whey, magnesio, vitamina D y multivitamínico, con valores de ejemplo editables.
 - **Planificador:** semana con tarjetas por día (plan, real, tipo de día), detalle del día por comida (agregar planificado, marcar como consumido, quitar), aplicar plantilla, plan contra real, plantillas (usar, borrar) y lista de compras semanal con recetas desglosadas en ingredientes, casillas y botón de copiar.
 - **Análisis:** periodos de 7, 14, 30 y 90 días o personalizado; KPIs; calorías y proteína con promedio móvil de 7, 14, 30 o 90 días y objetivo escalonado; distribución de macros (semanal si el periodo pasa de 45 días); micronutrientes como % de la referencia; tabla de objetivos contra resultados; peso con tendencia y meta; adherencia por suplemento; gasto mensual de 6 meses; calendario de consistencia de 26 semanas; comparativas de semana y mes. Cada gráfica tiene vista de tabla.
-- **Perfil:** objetivos por tipo de día (con «copiar de entreno» y revisión de kcal contra macros), semana tipo, nombre, peso meta, tema, referencias de micronutrientes (restaurables), recordatorios `.ics`, CSV (diario, suplementos, peso, agua), respaldo e importación JSON, datos demo (cargar o eliminar), borrar todo (escribiendo «BORRAR») y textos de privacidad y fuentes.
+- **Primer uso (2B):** 12 pasos con progreso, atrás y «Omitir»; estimación editable o objetivos del nutriólogo; «Lo decido después» no inventa objetivos; menores de 18 sin objetivos automáticos.
+- **Perfil:** encabezado con tus datos y «Completa tu perfil» (2B), editar perfil, origen de los objetivos y «Recalcular estimación» (2B), peso y evolución (2B), preferencias alimentarias y unidades (2B), objetivos por tipo de día (con «copiar de entreno» y revisión de kcal contra macros), semana tipo, tema, referencias de micronutrientes (restaurables), recordatorios `.ics`, CSV (diario, suplementos, peso, agua), respaldo e importación JSON, datos demo (cargar o eliminar), borrar todo (escribiendo «BORRAR») y textos de privacidad y fuentes.
 - **Datos seguros (Fase 1):** validación estricta e importación atómica con «Deshacer», reparación automática con copia de rescate, pantalla de recuperación global, aviso de respaldo semanal (más evento en el `.ics`), almacenamiento persistente, campos numéricos con decimales (`NumberInput`, punto o coma), pausas de suplementos con fecha, edición de registros que conserva sus valores originales y promedios sin el día en curso (interruptor en Análisis).
 - **Global:** registro rápido (FAB en móvil y panel en escritorio), hojas de agua, peso y suplementos, toasts, ErrorBoundary por ruta, vuelta automática a «hoy» al cambiar de día, aviso de vista previa en hosts de claude, banner de datos demo.
 
 ## 6. Estructura de la base de datos
 
-Es local: IndexedDB, base `keyval-store` de idb-keyval, una sola clave `bitacora-v1` con el JSON de Zustand persist (`{ state, version: 2 }`). Claves auxiliares: `bitacora-rescate-<fecha ISO>` (copias intactas antes de reparar o restaurar) y `bitacora-antes-de-importar` (para «Deshacer»). Los tipos están en `src/store/types.ts`.
+Es local: IndexedDB, base `keyval-store` de idb-keyval, una sola clave `bitacora-v1` con el JSON de Zustand persist (`{ state, version: 3 }`). Claves auxiliares: `bitacora-rescate-<fecha ISO>` (copias intactas antes de reparar o restaurar), `bitacora-antes-de-importar` (para «Deshacer») y `bitacora-antes-de-v3` (copia intacta previa a la migración de la Fase 2B). Los tipos están en `src/store/types.ts`.
 
 ```
 DataState
@@ -168,6 +174,15 @@ DataState
      goalWeight?, reminders { water, meals, mealTimes[3], supplements, backup }, onboarded,
      includeToday (promedios con el día en curso; por defecto false), lastBackupAt?, backupSnoozeUntil?,
      mascots? "ambos"|"bro"|"bun"|"ninguno" (Fase 2A; ausente = ambos), motion? "sistema"|"reducido" (Fase 2A; ausente = sistema)
+     targetsHistory: { until "YYYY-MM-DD", targets }[]   (Fase 2B) objetivos anteriores, válidos hasta `until` inclusive
+     profile: Profile (Fase 2B)
+       birthYear?, sex? "femenino"|"masculino" (solo para fórmulas; ausente = no lo dijo), heightCm?, bodyFatPct?,
+       activity? "sedentario"|"ligero"|"moderado"|"activo"|"muy_activo", trainingDays? 0–7,
+       goal? GoalKey (perdida_grasa, ganar_musculo, recomposicion, mantenimiento, habitos, rendimiento, aumento_peso, personalizado),
+       secondaryGoals: GoalKey[], customGoal?, diet { prefs: DietPref[], avoid? },
+       units { weight "kg"|"lb", height "cm"|"ftin" },
+       targetsSource? "estimado"|"personalizado"|"nutriologo", estimate? { at, method, bmr, tdee, targets },
+       setupAt? (ISO o "migrado"), hidePrompt?
 ```
 
 **Catálogo (no persistido, en código):** `Food { id, name, brand?, category, state "crudo"|"cocido"|"listo"|"platillo", unit, per100: Nutrients, servings: {label, g}[], aliases?, quality, source "base"|"receta"|"propio"|"off", ingredients? }`. Los ids de la base son *kebab-case* (`pechuga-cocida`), las recetas llevan el prefijo `r-` (`r-enmoladas`), los alimentos propios `u-` y los de Open Food Facts `off-<código>`. Dentro de una receta, un ingrediente puede apuntar a otra receta por su id **sin** prefijo (por ejemplo `pechuga-empanizada`). Al resolverlo, busca también `"r-" + id`.
@@ -182,12 +197,14 @@ DataState
 4. Registrar una toma descuenta inventario y borrarla lo devuelve. Una compra suma inventario, excepto la compra inicial al crear el suplemento (`addPurchase(p, false)`).
 5. **Los días sin registro no son cero:** promedios y promedios móviles usan solo días con registro (`rolling`, `avg`, `averageNutrients`). **El día en curso no entra en promedios** salvo `settings.includeToday` (`historyEnd`, `forAverage`); la barra de hoy sí se dibuja.
 6. Cumplimiento de objetivos (`goalsForDay`): calorías dentro de ±10 %, proteína ≥95 %, fibra ≥90 %, agua ≥95 % y suplementos al 100 %. Sin objetivo o sin datos, el resultado es `null` y no cuenta.
-7. La app no calcula calorías ni dosis por su cuenta: todos los objetivos los captura el usuario. Las referencias de micronutrientes son IDR de NASEM para un hombre de 19 a 30 años y se pueden editar.
+7. **Objetivos estimados (Fase 2B):** la app puede *estimar* objetivos con `store/energy.ts`, pero siempre se muestran como estimación (origen `estimado`, rango de ±10 %, redondeo a 50 kcal y 5 g), se pueden editar y conviven con los objetivos del nutriólogo (`nutriologo`) o propios (`personalizado`). Editar a mano un objetivo estimado lo vuelve `personalizado`. **Nunca** se estiman objetivos para menores de 18 años, sin edad, estatura o peso, por debajo del BMR, ni con déficit si el IMC es menor de 18.5. No se calculan dosis de suplementos. Las referencias de micronutrientes son IDR de NASEM para un hombre de 19 a 30 años y se pueden editar.
 8. Los datos demo llevan `demo: true` (y `settings.targetsDemo`); `clearDemo` los elimina sin tocar los datos reales. Si registraste tomas reales en un suplemento demo, ese suplemento se conserva (sin marca demo) para no dejar tomas huérfanas.
 9. **Pausar un suplemento no borra su historial:** usa `setSupplementActive`, que guarda el rango en `pauses`. `scheduledOn` excluye solo las fechas dentro de una pausa.
 10. **Editar un registro conserva sus valores originales** (snapshot, `snapshotFood`). Solo cambian si se pulsa «Usar los valores actuales de la base».
 11. **Nunca se borran datos reales para «arreglar» algo:** importar es todo o nada (`parseBackup` + `importData`), y reparar guarda antes una copia de rescate. No se inventan datos para ocultar errores.
 12. **Números escritos por la persona:** siempre con `parseDecimal` o `NumberInput` (punto o coma decimal). No uses `parseFloat`/`parseInt` en entradas.
+13. **Los cambios de objetivos no son retroactivos:** `updateSettings` y `setTargets` pasan por `withTargetsHistory`, que guarda los objetivos anteriores en `targetsHistory` (válidos hasta ayer). `targetsFor(st, fecha)` los consulta; no leas `settings.targets` directamente para un día pasado.
+14. **Unidades:** todo se guarda en kg y cm. kg/lb y cm/pies-pulgadas solo cambian cómo se muestra y captura (`lib/units.ts`, `useUnits`).
 
 ## 7. Funcionalidades pendientes
 
@@ -205,7 +222,7 @@ En orden sugerido:
 11. **Ampliar micronutrientes en la base** (muchos alimentos no traen vitamina D, B12, etc.) y agregar más platillos y productos mexicanos.
 12. **Mejoras de UX:** arrastrar y soltar en el Planificador, guardar las casillas de la lista de compras, proyección de peso, tendencia por composición corporal y edición de registros de agua desde el Resumen.
 13. **Accesibilidad de las gráficas con teclado** (hoy los tooltips son de mouse o toque; la tabla funciona como alternativa).
-14. **Fase 2 en curso** (rama `phase-2-product-experience`): 2A lista (diseño, temas, Bro & Bun). Siguen 2B (perfil y primer uso), 2C (Inicio adaptable y navegación nueva), 2D (Mi despensa), 2E (hábitos y progreso), 2F (suplementos y análisis, resumen semanal) y 2G (lectura de etiquetas).
+14. **Fase 2 en curso:** 2A lista y en `main`; 2B (perfil y primer uso) lista en `phase-2b-user-profile`, pendiente de aprobación. Siguen 2C (Inicio adaptable y navegación nueva), 2D (Mi despensa), 2E (hábitos y progreso), 2F (suplementos y análisis, resumen semanal) y 2G (lectura de etiquetas).
 15. **Dependencias con cambio mayor:** Vite 5 → 6+ (avisos de esbuild/vite solo del servidor de desarrollo) y `vite-plugin-pwa`/`workbox-build` (serialize-javascript). Solo afectan la compilación, no la app publicada.
 16. **CSV:** proteger celdas que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas en Excel).
 17. `dateRange` se corta en 800 días; (el meta `claude:search` ya se quitó en 2A).
@@ -245,6 +262,6 @@ En orden sugerido:
 
 ### Estado del repositorio
 
-- Ramas: **`main`** (incluye la Fase 1, fusionada el 10 de diciembre de 2026), `phase-1-stability` (ya fusionada) y `phase-2-product-experience` (Fase 2, sin fusionar).
+- Ramas: **`main`** (Fase 1 y Fase 2A, publicadas el 10 de diciembre de 2026), `phase-1-stability` y `phase-2-product-experience` (ya fusionadas) y `phase-2b-user-profile` (Fase 2B, sin fusionar).
 - Remoto: `origin` → **https://github.com/EmnreKan/bitacora** (público).
 - Despliegue: `.github/workflows/deploy.yml` publica en GitHub Pages en cada push a `main` (requiere **Settings → Pages → Source: GitHub Actions**). URL esperada: `https://emnrekan.github.io/bitacora/`.

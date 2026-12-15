@@ -1,5 +1,21 @@
 # Novedades de Bitácora
 
+## Fase 2B (en revisión, aún no publicada) — Tu perfil y un primer uso nuevo
+
+### Lo nuevo que vas a ver
+
+- **Un primer uso nuevo con Bro & Bun.** Pantallas cortas con barra de progreso, botón para regresar y «Omitir». Te preguntan nombre, edad, estatura, peso, objetivo, actividad, entrenamiento y preferencias. Todo es opcional y lo puedes completar después.
+- **Objetivos estimados, si quieres.** Con tus datos, la app propone calorías, proteína, grasa, carbohidratos, fibra y agua como punto de partida, con un rango y una explicación de cómo se calcularon. Siempre puedes editarlos o capturar los de tu nutriólogo, y en Perfil se distingue si son estimados, tuyos o de tu nutriólogo.
+- **Objetivos para todos:** pérdida de grasa, ganancia muscular, recomposición (sin necesidad de peso meta), mantenimiento, mejores hábitos, rendimiento, aumento de peso o personalizado.
+- **Perfil renovado.** Ves tus datos de un vistazo, editas tu perfil, recalculas la estimación comparándola con tus objetivos actuales, ves la evolución de tu peso y eliges preferencias alimentarias.
+- **Libras o kilos, centímetros o pies.** Perfil → Unidades.
+
+### Tus datos
+
+- Si ya usabas la app, no tienes que volver a configurarla: tus registros y objetivos se conservan, y antes de actualizar se guarda una copia intacta.
+- Cambiar tus objetivos vale desde hoy: los días anteriores conservan el cumplimiento que tenían.
+- Tu perfil se incluye en el respaldo completo, y los respaldos anteriores se siguen pudiendo cargar.
+
 ## 10 de diciembre de 2026 — Nueva imagen (Fase 2A) y datos más seguros (Fase 1)
 
 ### Lo nuevo que vas a ver

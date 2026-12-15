@@ -25,7 +25,7 @@ npm ci            # instala dependencias exactas del package-lock.json
 npm run dev       # servidor de desarrollo en http://localhost:5173
 ```
 
-Abre la URL en el navegador. La primera vez aparece una bienvenida: puedes capturar tus objetivos, cargar datos de demostración (12 semanas, marcados como demo y borrables) o empezar en blanco.
+Abre la URL en el navegador. La primera vez aparece un recorrido corto con Bro & Bun que arma tu perfil y estima objetivos de partida (o capturas los de tu nutriólogo). Todo es opcional: también puedes cargar datos de demostración (12 semanas, marcados como demo y borrables) o empezar en blanco.
 
 ## Compilar para producción
 
@@ -52,7 +52,7 @@ Abre la URL publicada en el navegador del teléfono y elige **«Agregar a pantal
 
 ## Pruebas
 
-**Unitarias** (Vitest, en `tests/`): cálculos, conversiones, decimales, catálogo, validación, migraciones, reparación, respaldos, persistencia sobre IndexedDB simulada, ajustes de diseño y frases de Bro & Bun.
+**Unitarias** (Vitest, en `tests/`): cálculos, conversiones, decimales, catálogo, validación, migraciones, reparación, respaldos, persistencia sobre IndexedDB simulada, ajustes de diseño, frases de Bro & Bun, motor de estimación, perfil, migración v2→v3 e historial de objetivos.
 
 ```bash
 npm test
@@ -64,6 +64,7 @@ npm test
 pip install playwright && python -m playwright install chromium
 npm run build
 python scripts/e2e/flow.py      # flujo completo con verificaciones; termina con código 1 si algo falla
+python scripts/e2e/profile.py   # primer uso, perfil, unidades, migración, respaldos con perfil y sin conexión
 python scripts/e2e/screens.py   # capturas en móvil y escritorio con datos demo
 python scripts/brand/icons.py   # regenera los íconos de la PWA desde el logo
 ```
@@ -72,7 +73,7 @@ python scripts/brand/icons.py   # regenera los íconos de la PWA desde el logo
 
 ## Módulos
 
-Resumen · Nutrición · Suplementos · Planificador · Análisis · Perfil. La documentación técnica para seguir desarrollando está en [`CLAUDE.md`](./CLAUDE.md).
+Resumen · Nutrición · Suplementos · Planificador · Análisis · Perfil. Cómo se estiman los objetivos (fórmulas, fuentes y límites): [`docs/fase-2b.md`](./docs/fase-2b.md). La documentación técnica para seguir desarrollando está en [`CLAUDE.md`](./CLAUDE.md).
 
 ## Stack
 
