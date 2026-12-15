@@ -13,6 +13,7 @@ import { RescueCopies, StorageStatus } from "@/features/shared/Recovery";
 import { Button, Card, CardHeader, Field, Input, NumberInput, Segmented, Sheet, Switch, toast } from "@/components/ui";
 import { PageTitle } from "@/components/AppShell";
 import { MascotArt } from "@/mascots/Mascot";
+import { DietCard, ProfileEditSheet, ProfileHero, TargetsSourceBar, UnitsCard, WeightCard } from "./ProfileCards";
 
 const TARGET_FIELDS: { k: keyof Targets; label: string; unit: string }[] = [
   { k: "kcal", label: "Calorías", unit: "kcal" }, { k: "protein", label: "Proteína", unit: "g" }, { k: "fat", label: "Grasa", unit: "g" },
@@ -20,13 +21,16 @@ const TARGET_FIELDS: { k: keyof Targets; label: string; unit: string }[] = [
 ];
 
 export function Profile() {
-  const st = useStore(); const s = st.settings;
+  const st = useStore(); const s = st.settings; const [edit, setEdit] = React.useState(false);
   return (
     <div>
-      <PageTitle title="Perfil" subtitle="Objetivos, referencias, recordatorios y tus datos." />
+      <PageTitle title="Perfil" subtitle="Tus datos, objetivos, preferencias y la app." />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ProfileHero onEdit={() => setEdit(true)} />
+        <ProfileEditSheet open={edit} onOpenChange={setEdit} />
         <Card className="lg:col-span-2">
-          <CardHeader title={<span className="flex items-center gap-2"><Target size={17} className="text-primary-ink" />Objetivos diarios</span>} subtitle="Captura los de tu plan. La app no calcula ni recomienda calorías por ti." />
+          <CardHeader title={<span className="flex items-center gap-2"><Target size={17} className="text-primary-ink" />Objetivos diarios</span>} subtitle="Puedes estimarlos con tu perfil, capturar los de tu nutriólogo o ajustarlos a mano. Los cambios valen desde hoy." />
+          <TargetsSourceBar />
           <TargetsEditor />
         </Card>
 
@@ -39,11 +43,11 @@ export function Profile() {
                 className={cn("h-11 min-w-[52px] rounded-xl border px-2 text-[13px] font-medium", on ? "border-primary bg-primary/10 text-primary-ink" : "border-line text-muted")}>{d}</button>;
             })}
           </div>
-          <div className="grid grid-cols-2 gap-3 border-t border-line px-4 py-4 md:px-5">
-            <Field label="Nombre (opcional)"><Input value={s.name} onChange={(e) => st.updateSettings({ name: e.target.value.slice(0, 30) })} /></Field>
-            <Field label="Peso meta (kg, opcional)"><NumberInput value={s.goalWeight} min={30} max={300} onValue={(v) => st.updateSettings({ goalWeight: v })} errorText="Escribe un peso entre 30 y 300 kg." /></Field>
-          </div>
         </Card>
+
+        <WeightCard />
+        <DietCard />
+        <UnitsCard />
 
         <Card>
           <CardHeader title="Apariencia" />
@@ -85,7 +89,9 @@ function TargetsEditor() {
   const st = useStore(); const t = st.settings.targets;
   const set = (type: DayType, k: keyof Targets, v: number | undefined) => {
     const cur = useStore.getState().settings.targets; // estado más reciente (varios campos pueden cambiar seguidos)
-    st.updateSettings({ targets: { ...cur, [type]: { ...cur[type], [k]: v } }, targetsDemo: false });
+    const src = useStore.getState().settings.profile.targetsSource;
+    // editar a mano: si eran estimados pasan a «personalizados»; si eran del nutriólogo, lo siguen siendo
+    st.setTargets({ ...cur, [type]: { ...cur[type], [k]: v } }, src === "nutriologo" ? "nutriologo" : "personalizado");
   };
   return (
     <div className="grid gap-4 px-4 pb-4 pt-3 md:grid-cols-2 md:px-5">
@@ -94,7 +100,7 @@ function TargetsEditor() {
         return (
           <div key={type} className="rounded-2xl border border-line p-4">
             <div className="mb-3 flex items-center justify-between"><p className="font-semibold">{type === "entreno" ? "Día de entrenamiento" : "Día de descanso"}</p>
-              {type === "descanso" && <Button size="sm" variant="ghost" onClick={() => st.updateSettings({ targets: { ...t, descanso: { ...t.entreno } } })}>Copiar de entreno</Button>}</div>
+              {type === "descanso" && <Button size="sm" variant="ghost" onClick={() => st.setTargets({ ...t, descanso: { ...t.entreno } }, st.settings.profile.targetsSource === "nutriologo" ? "nutriologo" : st.settings.profile.targetsSource ?? "personalizado")}>Copiar de entreno</Button>}</div>
             <div className="grid grid-cols-2 gap-3">
               {TARGET_FIELDS.map((f) => <Field key={f.k} label={`${f.label} (${f.unit})`}><NumberInput value={x[f.k]} min={0} max={f.k === "water" || f.k === "sodium" ? 20000 : 10000} onValue={(v) => set(type, f.k, v)} placeholder="—" aria-label={`${f.label} (${f.unit}) · ${type === "entreno" ? "entreno" : "descanso"}`} /></Field>)}
             </div>

@@ -5,6 +5,8 @@ import { latestWeight, suppSchedule, targetsFor, waterOn } from "@/store/calc";
 import { useUI } from "@/lib/ui-store";
 import { cn, dayLabel, fmt, monthLabel, parseDecimal, shiftDate, todayISO, weekStart, capitalize } from "@/lib/utils";
 import { Bar, Button, Field, Input, Sheet, toast } from "@/components/ui";
+import { useUnits } from "@/lib/useUnits";
+import { fmtWeight, weightIn, weightToKg } from "@/lib/units";
 
 export function DateStrip({ date, onChange, allowFuture = true }: { date: string; onChange: (d: string) => void; allowFuture?: boolean }) {
   const start = weekStart(date); const days = Array.from({ length: 7 }, (_, i) => shiftDate(start, i)); const t = todayISO();
@@ -60,19 +62,20 @@ export function WaterSheet() {
 
 export function WeightSheet() {
   const { sheet, open, date } = useUI(); const st = useStore();
+  const u = useUnits().weight; const [lo, hi] = u === "kg" ? [30, 300] : [66, 661];
   const last = latestWeight(st); const [kg, setKg] = React.useState(""); const [d, setD] = React.useState(date); const [err, setErr] = React.useState("");
-  React.useEffect(() => { if (sheet === "weight") { setKg(last ? String(last.kg) : ""); setD(todayISO()); setErr(""); } }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = () => { const v = parseDecimal(kg) ?? NaN; if (!(v >= 30 && v <= 300)) { setErr("Escribe un peso entre 30 y 300 kg."); return; } st.addWeight(d, Math.round(v * 10) / 10); toast(`Peso registrado: ${fmt(v, 1)} kg`); open(null); };
+  React.useEffect(() => { if (sheet === "weight") { setKg(last ? String(weightIn(last.kg, u)) : ""); setD(todayISO()); setErr(""); } }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = () => { const v = parseDecimal(kg) ?? NaN; if (!(v >= lo && v <= hi)) { setErr(`Escribe un peso entre ${lo} y ${hi} ${u}.`); return; } st.addWeight(d, Math.round(weightToKg(v, u) * 100) / 100); toast(`Peso registrado: ${fmt(v, 1)} ${u}`); open(null); };
   const recent = [...st.weights].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
     <Sheet open={sheet === "weight"} onOpenChange={(o) => open(o ? "weight" : null)} title="Peso corporal" description="Mejor en ayunas y a la misma hora."
       footer={<Button variant="primary" size="lg" className="w-full" onClick={save}>Guardar peso</Button>}>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Peso (kg)" error={err}><Input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} className="text-[20px] font-semibold" autoFocus /></Field>
+        <Field label={`Peso (${u})`} error={err}><Input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} className="text-[20px] font-semibold" autoFocus /></Field>
         <Field label="Fecha"><Input type="date" value={d} max={todayISO()} onChange={(e) => setD(e.target.value)} /></Field>
       </div>
       {recent.length > 0 && <div className="mt-5"><p className="label mb-2">Últimos registros</p>
-        {recent.map((w) => <div key={w.id} className="flex items-center justify-between border-b border-line/60 py-2 text-[14px]"><span>{capitalize(dayLabel(w.date, "short"))}</span><span className="flex items-center gap-2 num">{fmt(w.kg, 1)} kg<Button variant="ghost" size="icon" onClick={() => st.deleteWeight(w.id)} aria-label="Eliminar"><Trash2 size={15} /></Button></span></div>)}</div>}
+        {recent.map((w) => <div key={w.id} className="flex items-center justify-between border-b border-line/60 py-2 text-[14px]"><span>{capitalize(dayLabel(w.date, "short"))}</span><span className="flex items-center gap-2 num">{fmtWeight(w.kg, u)}<Button variant="ghost" size="icon" onClick={() => st.deleteWeight(w.id)} aria-label="Eliminar"><Trash2 size={15} /></Button></span></div>)}</div>}
     </Sheet>
   );
 }

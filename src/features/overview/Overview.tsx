@@ -10,6 +10,8 @@ import { Bar, Button, Card, CardHeader, Ring, Segmented } from "@/components/ui"
 import { PageTitle } from "@/components/AppShell";
 import { AXIS, ChartTooltip } from "@/features/shared/charts";
 import { MascotArt, mascotLine, useMascotWho } from "@/mascots/Mascot";
+import { useUnits } from "@/lib/useUnits";
+import { kgToLb, weightIn } from "@/lib/units";
 import type { MascotState } from "@/mascots/states";
 
 const MACROS = [
@@ -25,7 +27,7 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
   const kcal = n.kcal ?? 0; const remaining = tg.kcal ? tg.kcal - kcal : null;
   const water = waterOn(st, date); const sched = suppSchedule(st, date); const suppDone = sched.filter((r) => r.taken >= r.dose).length;
   const goals = goalsForDay(st, date); const evaluable = goals.filter((g) => g.met !== null); const met = evaluable.filter((g) => g.met).length;
-  const lw = latestWeight(st); const wDelta = weightChange(st, 7);
+  const lw = latestWeight(st); const wu = useUnits().weight; const wDelta = weightChange(st, 7);
   const spark = weightSeries(st, shiftDate(t, -27), t).map((p) => ({ date: p.date, trend: p.trend }));
   const week = dailySeries(st, shiftDate(date, -6), date);
   const avgK = avg(week.map((d) => forAverage(st, d.date, d.kcal))); const avgP = avg(week.map((d) => forAverage(st, d.date, d.protein))); const logged = week.filter((d) => d.logged).length;
@@ -109,8 +111,8 @@ export function Overview({ go }: { go: (r: "nutricion" | "suplementos" | "perfil
           </Tile>
           <Tile icon={<Scale size={16} className="text-muted" />} label="Peso" onClick={() => ui.open("weight")}>
             {lw ? <>
-              <p className="text-[20px] font-semibold leading-none num">{fmtFixed(lw.kg, 1)}<span className="ml-0.5 text-[12px] text-muted">kg</span></p>
-              <p className="mt-1 flex items-center gap-1 text-[12px] text-muted">{wDelta === null ? "Tendencia sin datos" : <>{Math.abs(wDelta) < 0.05 ? <Minus size={13} /> : wDelta < 0 ? <TrendingDown size={13} /> : <TrendingUp size={13} />}{wDelta > 0 ? "+" : ""}{fmt(wDelta, 1)} kg en 7 días</>}</p>
+              <p className="text-[20px] font-semibold leading-none num">{fmtFixed(weightIn(lw.kg, wu), 1)}<span className="ml-0.5 text-[12px] text-muted">{wu}</span></p>
+              <p className="mt-1 flex items-center gap-1 text-[12px] text-muted">{wDelta === null ? "Tendencia sin datos" : <>{Math.abs(wDelta) < 0.05 ? <Minus size={13} /> : wDelta < 0 ? <TrendingDown size={13} /> : <TrendingUp size={13} />}{wDelta > 0 ? "+" : ""}{fmt(wu === "lb" ? kgToLb(wDelta) : wDelta, 1)} {wu} en 7 días</>}</p>
               <div className="mt-1 h-9"><ResponsiveContainer><LineChart data={spark}><YAxis hide domain={["dataMin - 0.3", "dataMax + 0.3"]} /><Line dataKey="trend" stroke="rgb(var(--muted))" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls /></LineChart></ResponsiveContainer></div>
             </> : <p className="text-[13px] text-muted">Registra tu peso para ver la tendencia.</p>}
           </Tile>

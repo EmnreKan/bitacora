@@ -8,6 +8,8 @@ import { Card, CardHeader, EmptyState, Input, Segmented, Switch } from "@/compon
 import { PageTitle } from "@/components/AppShell";
 import { AXIS, ChartCard, ChartTooltip, GRID } from "@/features/shared/charts";
 import { ChartLine } from "lucide-react";
+import { useUnits } from "@/lib/useUnits";
+import { kgToLb } from "@/lib/units";
 
 type Period = "7" | "14" | "30" | "90" | "custom";
 const C = { kcal: "rgb(var(--primary))", protein: "rgb(var(--protein))", fat: "rgb(var(--fat))", carbs: "rgb(var(--carbs))", fiber: "rgb(var(--fiber))", water: "rgb(var(--water))", muted: "rgb(var(--muted))", micro: "rgb(var(--micro))" };
@@ -31,7 +33,9 @@ export function Analytics() {
   const avgN = averageNutrients(st, from, to).avg;
   const avgTargets = (key: "kcal" | "protein" | "fat" | "carbs" | "fiber" | "water") => avg(dateRange(from, to).map((d) => targetsFor(st, d)[key] ?? null));
   const adh = adherence(st, from, to);
-  const wser = weightSeries(st, from, to);
+  const wu = useUnits().weight; const conv = (x: number | null) => (x === null ? null : wu === "lb" ? kgToLb(x) : x);
+  // Peso en la unidad elegida (se guarda en kg; aquí solo se convierte para mostrar).
+  const wser = weightSeries(st, from, to).map((w) => ({ ...w, kg: conv(w.kg), trend: conv(w.trend) }));
   const wFirst = wser.find((w) => w.trend !== null)?.trend ?? null; const wLast = [...wser].reverse().find((w) => w.trend !== null)?.trend ?? null;
   const spentPeriod = st.purchases.filter((p) => p.date >= from && p.date <= to).reduce((a, p) => a + p.price, 0);
   const goalsAvg = avg(loggedHist.map((d) => (d.goalsTotal ? d.goalsMet / d.goalsTotal : null)));
@@ -61,7 +65,7 @@ export function Analytics() {
         <Kpi label="Proteína promedio" value={fmt(avgN?.protein)} unit="g" sub={vsTarget(avgN?.protein ?? null, avgTargets("protein"), "g")} />
         <Kpi label="Días con registro" value={`${logged.length}`} unit={`de ${n}`} sub={`${n - logged.length} sin datos (no cuentan como cero)`} />
         <Kpi label="Objetivos cumplidos" value={goalsAvg === null ? "—" : fmt(goalsAvg * 100)} unit="%" sub="Promedio de días con registro" />
-        <Kpi label="Peso (tendencia)" value={wLast === null ? "—" : fmt(wLast, 1)} unit="kg" sub={wFirst !== null && wLast !== null ? `${wLast - wFirst > 0 ? "+" : ""}${fmt(wLast - wFirst, 1)} kg en el periodo` : "Sin registros"} />
+        <Kpi label="Peso (tendencia)" value={wLast === null ? "—" : fmt(wLast, 1)} unit={wu} sub={wFirst !== null && wLast !== null ? `${wLast - wFirst > 0 ? "+" : ""}${fmt(wLast - wFirst, 1)} ${wu} en el periodo` : "Sin registros"} />
         <Kpi label="Suplementación" value={adh.pct === null ? "—" : fmt(adh.pct * 100)} unit="%" sub={`Gasto: ${money(spentPeriod)}`} />
       </div>
       <p className="mt-2 text-[12px] text-faint">{st.settings.includeToday ? "Los promedios incluyen el día en curso. " : "Los promedios no incluyen hoy porque el día aún no termina. "}Datos reales: {logged.length} días · faltantes: {n - logged.length} · {estShare === null ? "" : `${fmt(estShare * 100)}% de las calorías provienen de valores estimados.`}</p>
@@ -131,10 +135,10 @@ export function Analytics() {
           {wser.some((w) => w.kg !== null) ? <div className="h-[240px]"><ResponsiveContainer>
             <LineChart data={wser.map((w) => ({ ...w, label: dayLabel(w.date, "tiny") }))} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
               <CartesianGrid {...GRID} /><XAxis dataKey="label" {...AXIS} interval={interval} /><YAxis {...AXIS} width={42} domain={["dataMin - 0.5", "dataMax + 0.5"]} tickFormatter={(v) => fmt(v, 1)} />
-              <Tooltip content={<ChartTooltip rows={[{ key: "kg", label: "Peso", color: C.muted, unit: "kg", decimals: 1 }, { key: "trend", label: "Tendencia", color: C.kcal, unit: "kg", decimals: 2 }]} />} />
+              <Tooltip content={<ChartTooltip rows={[{ key: "kg", label: "Peso", color: C.muted, unit: wu, decimals: 1 }, { key: "trend", label: "Tendencia", color: C.kcal, unit: wu, decimals: 2 }]} />} />
               <Line dataKey="kg" stroke="transparent" dot={{ r: 3, fill: "rgb(var(--muted))", stroke: "rgb(var(--surface))", strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={false} />
               <Line dataKey="trend" stroke={C.kcal} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
-              {st.settings.goalWeight && <ReferenceLine y={st.settings.goalWeight} stroke={C.muted} strokeDasharray="4 4" />}
+              {st.settings.goalWeight && <ReferenceLine y={conv(st.settings.goalWeight)!} stroke={C.muted} strokeDasharray="4 4" />}
             </LineChart>
           </ResponsiveContainer></div> : <p className="px-3 py-10 text-center text-[13px] text-muted">Sin registros de peso en este periodo.</p>}
         </ChartCard>
@@ -268,7 +272,7 @@ function Comparisons() {
     { label: "Proteína promedio (g)", get: (s) => fmt(s.protein) },
     { label: "Días con registro", get: (s) => `${s.days}/${s.total}` },
     { label: "Suplementación", get: (s) => (s.adh === null ? "—" : fmt(s.adh * 100) + "%") },
-    { label: "Peso tendencia (kg)", get: (s) => fmt(s.weight, 1) },
+    { label: "Peso tendencia (kg)", get: (s) => fmt(s.weight, 1) }, // comparativa: siempre en kg
   ];
   return (
     <Card className="mt-4">
